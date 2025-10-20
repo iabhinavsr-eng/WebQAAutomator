@@ -1,0 +1,94 @@
+Build me a full-stack web application called “WebQA Automator”.
+
+🧩 PURPOSE
+A QA automation platform that runs end-to-end quality checks on websites before and after launch, automatically scoring them across Development, Design, Content, SEO, Accessibility, and Performance.
+
+💻 STACK REQUIREMENTS
+• Frontend: React + TailwindCSS  
+• Backend: Python (FastAPI)  
+• Database: PostgreSQL  
+• ORM: SQLAlchemy  
+• API Docs: Swagger UI via FastAPI  
+• Authentication: JWT-based login (Admin + QA user roles)
+
+📂 CORE MODULES
+
+1️⃣  Site Audit Engine  
+- Input: URL or sitemap.xml  
+- Crawl up to 400 pages using asyncio + requests + BeautifulSoup  
+- Check for: 404s, redirect loops, broken links, missing alt tags, missing meta titles/descriptions, multiple H1s, missing schema, non-HTTPS assets, render-blocking JS, slow load (>3 s).  
+- Store results in “audit_results” table with pass/fail, severity, and timestamp.
+
+2️⃣  Visual Regression  
+- Allow two screenshots (baseline vs current) upload or capture via Puppeteer/Playwright.  
+- Compare pixel differences using Pillow or OpenCV.  
+- Return a diff image and % difference.
+
+3️⃣  Accessibility Check  
+- Integrate axe-core or pa11y CLI through a backend subprocess.  
+- Return issues list (contrast, ARIA, keyboard nav).
+
+4️⃣  Performance Metrics  
+- Use Google Lighthouse API or PageSpeed Insights API to pull scores (Performance, SEO, Accessibility, Best Practices).  
+- Store results per URL.
+
+5️⃣  Content & SEO Validator  
+- Text extraction from page HTML.  
+- Check H1/H2 order, keyword density, word count, spelling (LanguageTool API).  
+- Verify meta tags and canonical tags.  
+
+6️⃣  Report Generator  
+- Combine all tests into a single downloadable PDF report (reportlab).  
+- Include section scores and overall grade (A–F).  
+- Allow email share via SendGrid API.
+
+7️⃣  Dashboard  
+- List all audited sites with:  
+  URL | Last Checked On | QA Score | Issues Count | Owner  
+- Filters: department (Dev/Design/SEO/QA) and status (Pending Fix / Passed QA).  
+- Each record links to detailed audit history and diff images.
+
+8️⃣  Automation & Scheduling  
+- Allow scheduling recurring scans (daily/weekly) via APScheduler.  
+- Send email/slack notifications when a new issue is detected.
+
+9️⃣  API Endpoints (examples)  
+GET /api/sites  
+POST /api/scan {url:"..."}  
+GET /api/results/{site_id}  
+GET /api/report/{site_id}  
+POST /api/login  
+
+🔐 USER ROLES
+- Admin: can add/edit users, delete results.  
+- QA User: can trigger scans and download reports.
+
+🎨 UI REQUIREMENTS
+- Dashboard Home → Sites Table + “Scan New Site” button.  
+- Results Page → Tabbed sections (SEO, Design, Content, Accessibility, Performance).  
+- Each test result displayed with color-coded pass/fail and expandable details.  
+- Include a visual diff viewer (before/after toggle).  
+- Mobile responsive layout.
+
+⚙️ OPTIONAL INTEGRATIONS
+- Slack Webhooks: notify on failed QA.  
+- Pipefy Webhook: update card status when QA Score > 90.  
+- Intercom Webhook: send client summary message.
+
+🧪 TESTING
+- Include unit tests for crawler and diff modules (pytest).  
+- Seed example URLs for demo mode.
+
+🚀 DEPLOYMENT
+- Containerize with Dockerfile.  
+- Environment variables: DATABASE_URL, SENDGRID_API_KEY, JWT_SECRET, PAGE_SPEED_API_KEY.  
+- Provide instructions for running locally and deploying to Replit or Render.
+
+🎯 GOAL
+Generate a working MVP that can:
+1. Crawl and audit a website automatically.  
+2. Display pass/fail results by category.  
+3. Export PDF and notify relevant team members.  
+4. Be extended later with AI text comparison and auto-assignment logic.
+
+Start with clean, modular code (frontend, backend, and db schema) so it can evolve into a production-grade QA platform.
