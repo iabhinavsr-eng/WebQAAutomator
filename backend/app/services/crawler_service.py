@@ -146,14 +146,33 @@ class CrawlerService:
         
         images = soup.find_all('img')
         for img in images:
-            if not img.get('alt'):
+            img_src = img.get('src', '')
+            
+            # Skip tracking pixels and external social media images
+            skip_domains = ['facebook.com', 'fbcdn.net', 'twitter.com', 'linkedin.com', 
+                          'google-analytics.com', 'doubleclick.net', 'googletagmanager.com']
+            if any(domain in img_src for domain in skip_domains):
+                continue
+            
+            # Check if alt attribute exists and has content
+            alt_text = img.get('alt')
+            if alt_text is None or alt_text.strip() == '':
+                # Get a more descriptive path
+                if img_src:
+                    if img_src.startswith('http'):
+                        img_description = img_src
+                    else:
+                        img_description = urljoin(url, img_src)
+                else:
+                    img_description = 'Image with no src attribute'
+                
                 self.results.append({
-                    'category': CheckCategory.SEO,
+                    'category': CheckCategory.ACCESSIBILITY,
                     'check_name': 'Missing Alt Text',
                     'status': CheckStatus.FAIL,
                     'severity': Severity.MEDIUM,
                     'page_url': url,
-                    'details': f'Image missing alt attribute: {img.get("src", "unknown")}'
+                    'details': f'Image missing alt text: {img_description}'
                 })
         
         scripts = soup.find_all('script', src=True)
