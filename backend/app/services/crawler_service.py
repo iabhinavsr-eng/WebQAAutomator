@@ -189,19 +189,193 @@ class CrawlerService:
                 })
         
         canonical = soup.find('link', attrs={'rel': 'canonical'})
-        if canonical:
+        if not canonical:
             self.results.append({
                 'category': CheckCategory.SEO,
-                'check_name': 'Canonical Tag',
-                'status': CheckStatus.PASS,
+                'check_name': 'Missing Canonical Tag',
+                'status': CheckStatus.FAIL,
+                'severity': Severity.MEDIUM,
+                'page_url': url,
+                'details': 'Page missing canonical tag'
+            })
+        
+        # Content Testing: Detect CTAs
+        cta_keywords = ['contact us', 'call us', 'get started', 'schedule', 'request', 'book now', 'get a quote']
+        page_text = soup.get_text().lower()
+        has_cta = any(keyword in page_text for keyword in cta_keywords)
+        if not has_cta:
+            buttons = soup.find_all(['button', 'a'])
+            button_texts = [btn.get_text().lower() for btn in buttons]
+            has_cta = any(any(keyword in text for keyword in cta_keywords) for text in button_texts)
+        
+        if not has_cta:
+            self.results.append({
+                'category': CheckCategory.CONTENT,
+                'check_name': 'Missing Call-to-Action',
+                'status': CheckStatus.WARNING,
                 'severity': Severity.LOW,
                 'page_url': url,
-                'details': 'Canonical tag present'
+                'details': 'Page has no clear CTA (Contact Us, Call Us, etc.)'
+            })
+        
+        # Content Testing: Generic link text validation
+        links = soup.find_all('a')
+        generic_texts = ['click here', 'read more', 'learn more', 'click', 'here']
+        for link in links:
+            link_text = link.get_text().strip().lower()
+            if link_text in generic_texts:
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Generic Link Text',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': f'Generic link text found: "{link_text}" - not SEO-friendly'
+                })
+        
+        # Logo & Branding: Check for favicon
+        if url == self.base_url:  # Only check on homepage
+            favicon = soup.find('link', rel=lambda x: x and 'icon' in x.lower())
+            if not favicon:
+                self.results.append({
+                    'category': CheckCategory.DESIGN,
+                    'check_name': 'Missing Favicon',
+                    'status': CheckStatus.FAIL,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': 'Website missing favicon'
+                })
+        
+        # Forms Testing: Detect forms and check validation
+        forms = soup.find_all('form')
+        for idx, form in enumerate(forms):
+            form_inputs = form.find_all(['input', 'textarea'])
+            email_inputs = [inp for inp in form_inputs if inp.get('type') == 'email' or 'email' in inp.get('name', '').lower()]
+            
+            if email_inputs and not any(inp.get('required') for inp in form_inputs):
+                self.results.append({
+                    'category': CheckCategory.CONTENT,
+                    'check_name': 'Form Missing Validation',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': f'Form #{idx+1} has no required field validation'
+                })
+            
+            submit_button = form.find(['button', 'input'], type='submit')
+            if not submit_button:
+                self.results.append({
+                    'category': CheckCategory.CONTENT,
+                    'check_name': 'Form Missing Submit Button',
+                    'status': CheckStatus.FAIL,
+                    'severity': Severity.MEDIUM,
+                    'page_url': url,
+                    'details': f'Form #{idx+1} has no submit button'
+                })
+        
+        # Google Tag Testing: Check for analytics and tracking
+        scripts = soup.find_all('script')
+        has_gtm = any('googletagmanager.com/gtm.js' in str(script) for script in scripts)
+        has_ga4 = any('gtag/js' in str(script) or 'analytics.js' in str(script) for script in scripts)
+        
+        if not has_gtm and not has_ga4:
+            if url == self.base_url:  # Only report once on homepage
+                self.results.append({
+                    'category': CheckCategory.DEVELOPMENT,
+                    'check_name': 'Missing Analytics Tracking',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': 'No Google Analytics or Tag Manager detected'
+                })
+        
+        # SEO: Check for clean URLs (no query parameters or special characters)
+        if '?' in url or '#' in url or any(char in url for char in ['%', '&', '=']):
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Non-SEO-Friendly URL',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': 'URL contains query parameters or special characters'
+            })
+        
+        # SEO: Check for schema markup
+        schema_tags = soup.find_all('script', type='application/ld+json')
+        if not schema_tags and url == self.base_url:
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Missing Schema Markup',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': 'No structured data (schema.org) found'
+            })
+    
+    async def check_sitemap(self, session: aiohttp.ClientSession):
+        """Check for sitemap.xml"""
+        sitemap_url = f"{self.base_url}/sitemap.xml"
+        try:
+            async with session.get(sitemap_url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                if response.status == 200:
+                    self.results.append({
+                        'category': CheckCategory.SEO,
+                        'check_name': 'Sitemap Found',
+                        'status': CheckStatus.PASS,
+                        'severity': Severity.LOW,
+                        'page_url': self.base_url,
+                        'details': f'Sitemap.xml exists at {sitemap_url}'
+                    })
+                else:
+                    self.results.append({
+                        'category': CheckCategory.SEO,
+                        'check_name': 'Missing Sitemap',
+                        'status': CheckStatus.FAIL,
+                        'severity': Severity.MEDIUM,
+                        'page_url': self.base_url,
+                        'details': 'No sitemap.xml found'
+                    })
+        except:
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Missing Sitemap',
+                'status': CheckStatus.FAIL,
+                'severity': Severity.MEDIUM,
+                'page_url': self.base_url,
+                'details': 'No sitemap.xml found'
+            })
+    
+    async def check_robots_txt(self, session: aiohttp.ClientSession):
+        """Check for robots.txt"""
+        robots_url = f"{self.base_url}/robots.txt"
+        try:
+            async with session.get(robots_url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                if response.status != 200:
+                    self.results.append({
+                        'category': CheckCategory.SEO,
+                        'check_name': 'Missing Robots.txt',
+                        'status': CheckStatus.WARNING,
+                        'severity': Severity.LOW,
+                        'page_url': self.base_url,
+                        'details': 'No robots.txt found'
+                    })
+        except:
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Missing Robots.txt',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': self.base_url,
+                'details': 'No robots.txt found'
             })
     
     async def crawl(self):
         """Main crawl method"""
         async with aiohttp.ClientSession() as session:
+            # Check for sitemap and robots.txt first
+            await self.check_sitemap(session)
+            await self.check_robots_txt(session)
+            
             while self.to_visit and self.pages_crawled < self.max_pages:
                 url = self.to_visit.pop(0)
                 
