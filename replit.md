@@ -8,11 +8,62 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 
 ## Purpose
 - Crawl and audit websites automatically (up to 400 pages)
-- Check for technical issues: 404s, broken links, missing alt tags, SEO problems
-- Perform accessibility audits using axe-core
-- Measure performance via Google PageSpeed Insights API
-- Generate comprehensive PDF reports with A-F grading
-- Support visual regression testing with screenshot comparison
+- Run 20+ automated QA checks across Development, Design, Content, SEO, and Accessibility
+- Generate comprehensive reports with A-F grading and grouped, expandable issue lists
+- Public scanner available without login for easy testing
+- Show exact URLs where issues are found for actionable fixes
+
+## Automated QA Checks (24 Categories)
+
+### Content Testing
+- Detect and verify presence of CTAs ("Contact Us," "Call Us," etc.)
+- Validate that button and link text are contextually relevant (not generic like "Click here")
+- Check for clear call-to-action elements on each page
+
+### Links & Redirection
+- Crawl and verify all internal/external links for valid redirection
+- Detect 404 errors and broken links
+- Check for sitemap.xml and robots.txt
+- Flag redirects and server errors
+
+### Logo & Branding
+- Validate favicon exists and loads correctly
+- Check for logo presence on homepage
+
+### Images Testing
+- Verify all images have alt text (ignores Facebook/tracking pixels)
+- Show exact image URLs missing alt attributes
+- Categorized under Accessibility for compliance
+
+### SEO Testing
+- Verify title tags and meta descriptions on all pages
+- Check for canonical tags
+- Validate clean, SEO-friendly URLs (no query parameters)
+- Detect schema markup (structured data)
+- Check for H1 tags and heading hierarchy
+- Flag generic link text that hurts SEO
+
+### Forms Testing
+- Detect forms and check for required field validation
+- Verify submit buttons are present
+- Check form structure and inputs
+
+### Google Tag Testing
+- Validate Google Tag Manager (GTM) presence
+- Check for Google Analytics (GA4) tracking
+- Detect analytics and conversion tracking scripts
+
+### Development Testing
+- Check for HTTPS vs HTTP assets
+- Detect server errors (500s)
+- Monitor page load timeouts (>10 seconds)
+- Verify Content-Type headers
+
+### Accessibility
+- Missing alt text on images
+- Form labels and ARIA attributes
+- Button accessibility
+- Heading hierarchy validation
 
 ## Tech Stack
 - **Frontend:** React + Vite + TailwindCSS
@@ -71,7 +122,16 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-10-20:** Initial project setup with Python 3.11 and Node.js 20
+- **2025-10-20:** 
+  - Initial project setup with Python 3.11 and Node.js 20
+  - Implemented public scanner (no login required)
+  - Added grouped, expandable issue lists to reduce repetition
+  - Enhanced image alt text checking (ignores Facebook/tracking pixels)
+  - Added 20+ automated QA checks across all categories
+  - Implemented CTA detection, form validation, and tracking script detection
+  - Added sitemap.xml and robots.txt validation
+  - Enhanced SEO checks (canonical tags, schema markup, URL structure)
+  - Fixed database schema to allow NULL owner_id for public scans
 
 ## Future Enhancements (Phase 2)
 - APScheduler for recurring automated scans
