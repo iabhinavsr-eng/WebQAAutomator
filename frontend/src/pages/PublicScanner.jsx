@@ -171,33 +171,67 @@ function PublicScanner() {
 
                 {results.audit_results && results.audit_results.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Issues Detected (Top 20)</h3>
+                    <h3 className="text-lg font-semibold mb-4">Issues Detected (Top 50)</h3>
                     <div className="overflow-x-auto">
                       <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                           <tr>
                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Check</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Issue</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Page URL</th>
                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
                           </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
-                          {results.audit_results.slice(0, 20).map((result, idx) => (
-                            <tr key={idx}>
+                          {results.audit_results.slice(0, 50).map((result, idx) => (
+                            <tr key={idx} className="hover:bg-gray-50">
                               <td className="px-4 py-3 text-sm text-gray-900">{result.category}</td>
-                              <td className="px-4 py-3 text-sm text-gray-900">{result.check_name}</td>
+                              <td className="px-4 py-3 text-sm text-gray-900">
+                                <div className="font-medium">{result.check_name}</div>
+                                {result.details && (
+                                  <div className="text-xs text-gray-600 mt-1">{result.details}</div>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-sm">
+                                {result.page_url ? (
+                                  <a 
+                                    href={result.page_url} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-blue-600 hover:text-blue-800 underline break-all"
+                                  >
+                                    {result.page_url.length > 50 ? result.page_url.substring(0, 50) + '...' : result.page_url}
+                                  </a>
+                                ) : (
+                                  <span className="text-gray-400 text-xs">All pages</span>
+                                )}
+                              </td>
                               <td className="px-4 py-3">
                                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(result.status)}`}>
                                   {result.status}
                                 </span>
                               </td>
-                              <td className="px-4 py-3 text-sm text-gray-900">{result.severity}</td>
+                              <td className="px-4 py-3">
+                                <span className={`px-2 py-1 text-xs font-semibold rounded ${
+                                  result.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                                  result.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                                  result.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }`}>
+                                  {result.severity}
+                                </span>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+                    {results.audit_results.length > 50 && (
+                      <p className="text-sm text-gray-600 mt-4 text-center">
+                        Showing top 50 of {results.audit_results.length} issues. Create an account to see all results and download detailed PDF reports.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
