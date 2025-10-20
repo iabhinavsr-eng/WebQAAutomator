@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 
@@ -7,6 +7,7 @@ function PublicScanner() {
   const [scanning, setScanning] = useState(false)
   const [results, setResults] = useState(null)
   const [scanId, setScanId] = useState(null)
+  const [expandedIssues, setExpandedIssues] = useState(new Set())
 
   const handleScan = async (e) => {
     e.preventDefault()
@@ -72,6 +73,45 @@ function PublicScanner() {
     }
     return colors[status] || 'bg-gray-100 text-gray-800'
   }
+
+  const toggleIssue = (issueKey) => {
+    const newExpanded = new Set(expandedIssues)
+    if (newExpanded.has(issueKey)) {
+      newExpanded.delete(issueKey)
+    } else {
+      newExpanded.add(issueKey)
+    }
+    setExpandedIssues(newExpanded)
+  }
+
+  // Group issues by check_name + category
+  const groupedIssues = useMemo(() => {
+    if (!results?.audit_results) return []
+    
+    const groups = {}
+    results.audit_results.forEach(issue => {
+      const key = `${issue.category}-${issue.check_name}`
+      if (!groups[key]) {
+        groups[key] = {
+          key,
+          category: issue.category,
+          check_name: issue.check_name,
+          status: issue.status,
+          severity: issue.severity,
+          pages: []
+        }
+      }
+      groups[key].pages.push({
+        url: issue.page_url,
+        details: issue.details
+      })
+    })
+    
+    return Object.values(groups).sort((a, b) => {
+      const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
+      return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
+    })
+  }, [results])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600">
@@ -169,69 +209,85 @@ function PublicScanner() {
                   </div>
                 </div>
 
-                {results.audit_results && results.audit_results.length > 0 && (
+                {groupedIssues.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Issues Detected (Top 50)</h3>
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Issue</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Page URL</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                          {results.audit_results.slice(0, 50).map((result, idx) => (
-                            <tr key={idx} className="hover:bg-gray-50">
-                              <td className="px-4 py-3 text-sm text-gray-900">{result.category}</td>
-                              <td className="px-4 py-3 text-sm text-gray-900">
-                                <div className="font-medium">{result.check_name}</div>
-                                {result.details && (
-                                  <div className="text-xs text-gray-600 mt-1">{result.details}</div>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-sm">
-                                {result.page_url ? (
-                                  <a 
-                                    href={result.page_url} 
-                                    target="_blank" 
-                                    rel="noopener noreferrer"
-                                    className="text-blue-600 hover:text-blue-800 underline break-all"
+                    <h3 className="text-lg font-semibold mb-4">Issues Detected ({groupedIssues.length} unique issues)</h3>
+                    <div className="space-y-2">
+                      {groupedIssues.map((issue) => {
+                        const isExpanded = expandedIssues.has(issue.key)
+                        return (
+                          <div key={issue.key} className="border border-gray-200 rounded-lg overflow-hidden">
+                            <div 
+                              className="bg-white hover:bg-gray-50 p-4 cursor-pointer flex items-center justify-between"
+                              onClick={() => toggleIssue(issue.key)}
+                            >
+                              <div className="flex-1 flex items-center gap-4">
+                                <div className="flex-shrink-0">
+                                  <svg 
+                                    className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} 
+                                    fill="currentColor" 
+                                    viewBox="0 0 20 20"
                                   >
-                                    {result.page_url.length > 50 ? result.page_url.substring(0, 50) + '...' : result.page_url}
-                                  </a>
-                                ) : (
-                                  <span className="text-gray-400 text-xs">All pages</span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(result.status)}`}>
-                                  {result.status}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className={`px-2 py-1 text-xs font-semibold rounded ${
-                                  result.severity === 'critical' ? 'bg-red-100 text-red-800' :
-                                  result.severity === 'high' ? 'bg-orange-100 text-orange-800' :
-                                  result.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                  'bg-gray-100 text-gray-800'
-                                }`}>
-                                  {result.severity}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                                  </svg>
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-3 mb-1">
+                                    <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
+                                    <span className={`px-2 py-1 text-xs font-semibold rounded ${
+                                      issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                                      issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                                      issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                      'bg-gray-100 text-gray-800'
+                                    }`}>
+                                      {issue.severity}
+                                    </span>
+                                    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
+                                      {issue.status}
+                                    </span>
+                                  </div>
+                                  <div className="font-medium text-gray-900">{issue.check_name}</div>
+                                </div>
+                                <div className="flex-shrink-0 text-right">
+                                  <div className="text-lg font-bold text-blue-600">{issue.pages.length}</div>
+                                  <div className="text-xs text-gray-500">{issue.pages.length === 1 ? 'page' : 'pages'}</div>
+                                </div>
+                              </div>
+                            </div>
+                            
+                            {isExpanded && (
+                              <div className="bg-gray-50 border-t border-gray-200 p-4">
+                                <div className="text-sm font-semibold text-gray-700 mb-3">
+                                  Found on {issue.pages.length} page{issue.pages.length !== 1 ? 's' : ''}:
+                                </div>
+                                <div className="space-y-2 max-h-96 overflow-y-auto">
+                                  {issue.pages.map((page, idx) => (
+                                    <div key={idx} className="bg-white p-3 rounded border border-gray-200">
+                                      {page.url ? (
+                                        <a 
+                                          href={page.url} 
+                                          target="_blank" 
+                                          rel="noopener noreferrer"
+                                          className="text-blue-600 hover:text-blue-800 underline break-all text-sm font-medium"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          {page.url}
+                                        </a>
+                                      ) : (
+                                        <span className="text-gray-400 text-sm">All pages</span>
+                                      )}
+                                      {page.details && (
+                                        <div className="text-xs text-gray-600 mt-1">{page.details}</div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
-                    {results.audit_results.length > 50 && (
-                      <p className="text-sm text-gray-600 mt-4 text-center">
-                        Showing top 50 of {results.audit_results.length} issues. Create an account to see all results and download detailed PDF reports.
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
