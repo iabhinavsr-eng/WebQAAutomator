@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.database import init_db
-from app.api import auth, sites, reports
+from app.api import auth, sites, reports, visual_diff
 
 app = FastAPI(
     title="WebQA Automator API",
@@ -20,6 +20,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(sites.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(visual_diff.router, prefix="/api")
 
 @app.on_event("startup")
 async def startup_event():
