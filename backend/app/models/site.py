@@ -36,7 +36,7 @@ class Site(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     url = Column(String, nullable=False, index=True)
-    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     last_scanned = Column(DateTime(timezone=True), nullable=True)
     qa_score = Column(Float, default=0.0)
     status = Column(Enum(SiteStatus), default=SiteStatus.PENDING_SCAN)

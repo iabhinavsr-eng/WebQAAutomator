@@ -15,10 +15,10 @@ def public_scan(
     db: Session = Depends(get_db)
 ):
     """Public endpoint to scan a website without authentication"""
-    # Create a temporary site entry
+    # Create a site entry without owner (for public scans)
     site = Site(
         url=scan_request.url,
-        owner_id=1  # Use a default public user ID
+        owner_id=None  # Public scan has no owner
     )
     db.add(site)
     db.commit()
