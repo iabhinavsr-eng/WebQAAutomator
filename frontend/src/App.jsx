@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import SiteResults from './pages/SiteResults'
+import PublicScanner from './pages/PublicScanner'
 import { useState, useEffect } from 'react'
 
 function App() {
@@ -26,11 +27,15 @@ function App() {
       <Toaster position="top-right" />
       <Routes>
         <Route 
-          path="/login" 
-          element={!isAuthenticated ? <Login setIsAuthenticated={setIsAuthenticated} /> : <Navigate to="/" />} 
+          path="/" 
+          element={<PublicScanner />} 
         />
         <Route 
-          path="/" 
+          path="/login" 
+          element={!isAuthenticated ? <Login setIsAuthenticated={setIsAuthenticated} /> : <Navigate to="/dashboard" />} 
+        />
+        <Route 
+          path="/dashboard" 
           element={isAuthenticated ? <Dashboard setIsAuthenticated={setIsAuthenticated} /> : <Navigate to="/login" />} 
         />
         <Route 
