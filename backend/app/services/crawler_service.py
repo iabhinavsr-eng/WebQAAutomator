@@ -4,6 +4,7 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 from typing import Set, List, Dict
 from ..models.site import CheckCategory, CheckStatus, Severity
+from .alt_text_analyzer import AltTextAnalyzer
 
 class CrawlerService:
     def __init__(self, base_url: str, max_pages: int = 400):
@@ -13,6 +14,8 @@ class CrawlerService:
         self.to_visit: List[str] = [self.base_url]
         self.results: List[Dict] = []
         self.pages_crawled = 0
+        self.alt_analyzer = None
+        self.images_to_analyze: List[Dict] = []
         
         parsed = urlparse(self.base_url)
         self.domain = parsed.netloc
@@ -154,25 +157,32 @@ class CrawlerService:
             if any(domain in img_src for domain in skip_domains):
                 continue
             
+            # Get full image URL
+            if img_src:
+                if img_src.startswith('http'):
+                    full_img_src = img_src
+                else:
+                    full_img_src = urljoin(url, img_src)
+            else:
+                full_img_src = 'Image with no src attribute'
+            
             # Check if alt attribute exists and has content
             alt_text = img.get('alt')
             if alt_text is None or alt_text.strip() == '':
-                # Get a more descriptive path
-                if img_src:
-                    if img_src.startswith('http'):
-                        img_description = img_src
-                    else:
-                        img_description = urljoin(url, img_src)
-                else:
-                    img_description = 'Image with no src attribute'
-                
                 self.results.append({
                     'category': CheckCategory.ACCESSIBILITY,
                     'check_name': 'Missing Alt Text',
                     'status': CheckStatus.FAIL,
                     'severity': Severity.MEDIUM,
                     'page_url': url,
-                    'details': f'Image missing alt text: {img_description}'
+                    'details': f'Image missing alt text: {full_img_src}'
+                })
+            else:
+                # Collect images with alt text for AI analysis later
+                self.images_to_analyze.append({
+                    'alt_text': alt_text,
+                    'src': full_img_src,
+                    'page_url': url
                 })
         
         scripts = soup.find_all('script', src=True)
@@ -376,6 +386,9 @@ class CrawlerService:
             await self.check_sitemap(session)
             await self.check_robots_txt(session)
             
+            # Store homepage HTML for business context extraction
+            homepage_html = None
+            
             while self.to_visit and self.pages_crawled < self.max_pages:
                 url = self.to_visit.pop(0)
                 
@@ -386,12 +399,61 @@ class CrawlerService:
                 html, new_links = await self.fetch_page(session, url)
                 
                 if html:
+                    # Save homepage HTML for context analysis
+                    if url == self.base_url:
+                        homepage_html = html
+                    
                     self.analyze_page(html, url)
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
                 
                 self.pages_crawled += 1
                 
                 await asyncio.sleep(0.1)
+            
+            # After crawling, run AI analysis on alt text quality
+            await self.analyze_alt_text_quality(homepage_html)
+    
+    async def analyze_alt_text_quality(self, homepage_html: str):
+        """Use AI to analyze alt text quality after crawling completes"""
+        if not self.images_to_analyze:
+            return
+        
+        try:
+            # Initialize AI analyzer
+            self.alt_analyzer = AltTextAnalyzer()
+            
+            # Extract business context from homepage
+            if homepage_html:
+                print(f"Extracting business context from homepage...")
+                self.alt_analyzer.extract_business_context(homepage_html, self.base_url)
+                print(f"Business context: {self.alt_analyzer.business_context}")
+            
+            # Analyze alt text quality for all collected images
+            print(f"Analyzing {len(self.images_to_analyze)} images with alt text...")
+            poor_quality_issues = self.alt_analyzer.batch_analyze_images(self.images_to_analyze)
+            
+            # Add poor quality alt text issues to results
+            for issue in poor_quality_issues:
+                severity_map = {
+                    'critical': Severity.CRITICAL,
+                    'high': Severity.HIGH,
+                    'medium': Severity.MEDIUM,
+                    'low': Severity.LOW
+                }
+                
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Poor Quality Alt Text',
+                    'status': CheckStatus.FAIL,
+                    'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
+                    'page_url': issue['page_url'],
+                    'details': f"Image: {issue['image_src']} | {issue['reason']} | Recommendation: {issue['recommendation']}"
+                })
+            
+            print(f"Found {len(poor_quality_issues)} images with poor quality alt text")
+        except Exception as e:
+            print(f"Error during AI alt text analysis: {e}")
+            # Continue without AI analysis if it fails
     
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
