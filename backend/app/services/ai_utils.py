@@ -252,6 +252,71 @@ List any inconsistencies found. Respond with JSON array of issues."""
             logger.error(f"Error checking name consistency: {e}")
             return []
     
+    async def analyze_image_quality(self, image_url: str, page_url: str) -> Dict:
+        """
+        Analyze image quality from URL using OpenAI Vision API
+        
+        Args:
+            image_url: URL of the image to analyze
+            page_url: URL of the page containing the image
+            
+        Returns:
+            Dict with quality analysis
+        """
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(image_url)
+                response.raise_for_status()
+                image_data = base64.b64encode(response.content).decode('utf-8')
+            
+            mime_type = response.headers.get('content-type', 'image/jpeg')
+            
+            prompt = """Analyze this image for quality issues. Check for:
+1. Blurriness or poor focus
+2. Pixelation or low resolution
+3. Poor lighting or exposure
+4. Awkward cropping
+
+Respond in JSON format with:
+- is_high_quality: true/false
+- quality_score: 0-100 (100 = perfect)
+- issues: list of specific problems
+- recommendation: brief suggestion"""
+            
+            vision_response = self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": f"data:{mime_type};base64,{image_data}"
+                                }
+                            }
+                        ]
+                    }
+                ],
+                max_tokens=200,
+                temperature=0.3
+            )
+            
+            import json
+            result = json.loads(vision_response.choices[0].message.content)
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error analyzing image quality from URL {image_url}: {e}")
+            return {
+                'is_high_quality': True,
+                'quality_score': 50,
+                'issues': ['Unable to analyze'],
+                'recommendation': 'Manual review recommended'
+            }
+    
     def analyze_typography_consistency(self, css_data: List[Dict]) -> Dict:
         """
         Analyze font sizes, spacing, and typography consistency
