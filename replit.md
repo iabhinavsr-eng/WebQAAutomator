@@ -131,7 +131,31 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-11-05 (Latest - Phase 2 Complete):**
+- **2025-11-05 (Latest - Phase 3 Complete):**
+  - **Visual & Responsive Testing**:
+    - Built VisualTestingService orchestrating multi-viewport screenshots and layout analysis
+    - Multi-viewport layout testing across desktop (1920x1080), tablet (768x1024), mobile (375x667)
+    - Detects horizontal overflow, content overflow, and major layout differences between viewports
+    - Runs on first 3 pages (sample) for performance optimization
+  - **AI-Powered Image Quality Analysis**:
+    - Uses OpenAI Vision API to analyze images for quality issues
+    - Detects blurriness, pixelation, poor lighting, and awkward cropping
+    - Returns quality score 0-100 with specific improvement recommendations
+    - Analyzes up to 10 images per page
+  - **Flickering Detection**:
+    - Captures 3 screenshots 1 second apart
+    - Frame-by-frame comparison using VisualRegressionService
+    - Flags pages with >5% average change as unstable
+    - High severity for >15% change (animations/loading issues)
+  - **Typography Consistency Checker**:
+    - Extracts fonts from CSS styles and Google Fonts links
+    - Compares page typography against homepage baseline
+    - Detects inconsistent font families and excessive variations
+    - Validates line-height and spacing consistency
+  - **Crawler Integration**: All Phase 3 checks integrated into crawler workflow
+  - **Architect Review**: Passed - robust parallel orchestration with graceful error handling
+
+- **2025-11-05 (Phase 2 Complete):**
   - **Brand Consistency Automation**:
     - Implemented BrandConsistencyService with AI-powered business name extraction
     - Fuzzy matching algorithm detects typos, capitalization issues, and variants
@@ -189,12 +213,6 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
   - Fixed database schema to allow NULL owner_id for public scans
 
 ## Future Enhancements (Next Phases)
-- **Phase 3 (Visual & Responsive Testing):**
-  - Multi-viewport screenshot capture (desktop/tablet/mobile)
-  - Layout issue detection for responsive design
-  - Image quality analysis with OpenAI Vision
-  - Flickering detection using frame comparison
-  - Font and spacing consistency validation
 - **Phase 4 (Forms & Email Testing):**
   - Form backend validation testing
   - Form submission automation
