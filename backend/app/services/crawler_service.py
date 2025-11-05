@@ -5,6 +5,9 @@ from urllib.parse import urljoin, urlparse
 from typing import Set, List, Dict
 from ..models.site import CheckCategory, CheckStatus, Severity
 from .alt_text_analyzer import AltTextAnalyzer
+from .ai_utils import AIUtilsService
+from .brand_consistency_service import BrandConsistencyService
+from .tracking_validation_service import TrackingValidationService
 
 class CrawlerService:
     def __init__(self, base_url: str, max_pages: int = 400):
@@ -16,6 +19,7 @@ class CrawlerService:
         self.pages_crawled = 0
         self.alt_analyzer = None
         self.images_to_analyze: List[Dict] = []
+        self.pages_data: List[Dict] = []
         
         parsed = urlparse(self.base_url)
         self.domain = parsed.netloc
@@ -403,6 +407,12 @@ class CrawlerService:
                     if url == self.base_url:
                         homepage_html = html
                     
+                    # Store page data for Phase 2 analysis
+                    self.pages_data.append({
+                        'url': url,
+                        'html': html
+                    })
+                    
                     self.analyze_page(html, url)
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
                 
@@ -412,6 +422,9 @@ class CrawlerService:
             
             # After crawling, run AI analysis on alt text quality
             await self.analyze_alt_text_quality(homepage_html)
+            
+            # After crawling, run Phase 2 analyses
+            await self.analyze_phase2_checks()
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -454,6 +467,110 @@ class CrawlerService:
         except Exception as e:
             print(f"Error during AI alt text analysis: {e}")
             # Continue without AI analysis if it fails
+    
+    async def analyze_phase2_checks(self):
+        """Run Phase 2 automated checks after crawling completes"""
+        if not self.pages_data:
+            return
+        
+        try:
+            print(f"Running Phase 2 automated checks on {len(self.pages_data)} pages...")
+            
+            # Initialize services
+            ai_utils = AIUtilsService()
+            brand_service = BrandConsistencyService(ai_utils)
+            tracking_service = TrackingValidationService()
+            
+            # Run batch analyses
+            brand_results = brand_service.batch_check_consistency(self.pages_data)
+            tracking_results = tracking_service.batch_check_tracking(self.pages_data)
+            
+            # Add business name consistency issues
+            for inconsistency in brand_results.get('inconsistencies', []):
+                self.results.append({
+                    'category': CheckCategory.CONTENT,
+                    'check_name': 'Business Name Inconsistency',
+                    'status': CheckStatus.FAIL,
+                    'severity': Severity.MEDIUM,
+                    'page_url': inconsistency['page_url'],
+                    'details': f"Expected '{inconsistency['expected']}' but found '{inconsistency['found']}' ({inconsistency['issue_type']})"
+                })
+            
+            # Add service area findings (informational)
+            service_areas_found = brand_results.get('service_areas', [])
+            if service_areas_found:
+                locations = set()
+                for sa in service_areas_found:
+                    locations.update(sa.get('locations', []))
+                
+                self.results.append({
+                    'category': CheckCategory.CONTENT,
+                    'check_name': 'Service Area Detected',
+                    'status': CheckStatus.PASS,
+                    'severity': Severity.LOW,
+                    'page_url': self.base_url,
+                    'details': f"Service areas found: {', '.join(locations)}"
+                })
+            else:
+                self.results.append({
+                    'category': CheckCategory.CONTENT,
+                    'check_name': 'Service Area Missing',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.LOW,
+                    'page_url': self.base_url,
+                    'details': 'No clear service area/location information found on website'
+                })
+            
+            # Add lead magnet validation results
+            for lead_magnet in brand_results.get('lead_magnets', []):
+                if lead_magnet['status'] == 'fail':
+                    self.results.append({
+                        'category': CheckCategory.CONTENT,
+                        'check_name': 'Lead Magnet Not Redirecting to Blog',
+                        'status': CheckStatus.FAIL,
+                        'severity': Severity.MEDIUM,
+                        'page_url': lead_magnet['page_url'],
+                        'details': f"Lead magnet button '{lead_magnet['button_text']}' redirects to {lead_magnet['target_url']} instead of blog/resource page"
+                    })
+            
+            # Add phone tracking issues
+            for phone_issue in tracking_results.get('phone_tracking_issues', []):
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Phone Click Tracking Missing',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.MEDIUM,
+                    'page_url': phone_issue['page_url'],
+                    'details': f"{phone_issue['untracked_count']} phone number(s) without tracking: {', '.join(phone_issue['untracked_numbers'][:3])}"
+                })
+            
+            # Add email tracking issues
+            for email_issue in tracking_results.get('email_tracking_issues', []):
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Email Click Tracking Missing',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.MEDIUM,
+                    'page_url': email_issue['page_url'],
+                    'details': f"{email_issue['untracked_count']} email link(s) without tracking"
+                })
+            
+            # Add form tracking issues
+            for form_issue in tracking_results.get('form_tracking_issues', []):
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Form Submit Tracking Missing',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.MEDIUM,
+                    'page_url': form_issue['page_url'],
+                    'details': f"{form_issue['untracked_count']} form(s) without submit tracking"
+                })
+            
+            print(f"Phase 2 checks complete: Found {len(brand_results.get('inconsistencies', []))} name inconsistencies, {len(tracking_results.get('phone_tracking_issues', []))} phone tracking issues, {len(tracking_results.get('form_tracking_issues', []))} form tracking issues")
+            
+        except Exception as e:
+            print(f"Error during Phase 2 analysis: {e}")
+            # Continue without Phase 2 analysis if it fails
     
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
