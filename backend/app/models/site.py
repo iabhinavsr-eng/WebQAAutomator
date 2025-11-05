@@ -83,9 +83,65 @@ class AuditResult(Base):
     severity = Column(Enum(Severity), default=Severity.MEDIUM)
     page_url = Column(String, nullable=True)
     details = Column(Text, nullable=True)
+    viewport = Column(String, nullable=True)
+    media_type = Column(String, nullable=True)
+    ai_confidence = Column(Float, nullable=True)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
     
     scan = relationship("Scan", back_populates="audit_results")
     
     def __repr__(self):
         return f"<AuditResult {self.check_name} - {self.status}>"
+
+class VisualAsset(Base):
+    __tablename__ = "visual_assets"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    scan_id = Column(Integer, ForeignKey("scans.id"), nullable=False)
+    page_url = Column(String, nullable=False)
+    asset_type = Column(String, nullable=False)
+    viewport = Column(String, nullable=False)
+    selector = Column(String, nullable=True)
+    checksum = Column(String, nullable=True)
+    file_path = Column(String, nullable=True)
+    analysis_result = Column(Text, nullable=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    
+    scan = relationship("Scan")
+    
+    def __repr__(self):
+        return f"<VisualAsset {self.asset_type} on {self.page_url}>"
+
+class FormTest(Base):
+    __tablename__ = "form_tests"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    scan_id = Column(Integer, ForeignKey("scans.id"), nullable=False)
+    page_url = Column(String, nullable=False)
+    form_selector = Column(String, nullable=True)
+    test_type = Column(String, nullable=False)
+    status = Column(Enum(CheckStatus), nullable=False)
+    evidence_url = Column(String, nullable=True)
+    details = Column(Text, nullable=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    
+    scan = relationship("Scan")
+    
+    def __repr__(self):
+        return f"<FormTest {self.test_type} on {self.page_url}>"
+
+class TrackingEvent(Base):
+    __tablename__ = "tracking_events"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    scan_id = Column(Integer, ForeignKey("scans.id"), nullable=False)
+    page_url = Column(String, nullable=False)
+    event_type = Column(String, nullable=False)
+    detected = Column(Integer, default=0)
+    details = Column(Text, nullable=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    
+    scan = relationship("Scan")
+    
+    def __repr__(self):
+        return f"<TrackingEvent {self.event_type} on {self.page_url}>"
