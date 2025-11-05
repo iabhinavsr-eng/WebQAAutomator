@@ -79,8 +79,15 @@ class BrandConsistencyService:
         
         name_lower = self.business_name.lower()
         name_length = len(name_lower)
+        name_words = set(name_lower.split())
         
-        # Tokenize text into potential phrases (3-10 words)
+        # Common words to exclude (verbs, prepositions, etc.)
+        common_words = {'the', 'and', 'or', 'but', 'for', 'with', 'about', 'as', 'by', 'to', 'in', 'on', 'at', 
+                       'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 
+                       'did', 'will', 'would', 'should', 'could', 'may', 'might', 'can', 'get', 'got', 'make',
+                       'take', 'go', 'come', 'see', 'know', 'think', 'find', 'give', 'use', 'tell', 'ask'}
+        
+        # Tokenize text into potential phrases
         words = text.split()
         potential_variations = []
         
@@ -91,16 +98,26 @@ class BrandConsistencyService:
             for word_count in range(1, max_words + 1):
                 if i + word_count <= len(words):
                     phrase = ' '.join(words[i:i + word_count])
+                    phrase_lower = phrase.lower()
+                    phrase_words = set(phrase_lower.split())
                     
                     # Skip very short or very long phrases
                     if len(phrase) < 3 or len(phrase) > name_length * 2:
                         continue
                     
-                    # Check similarity using SequenceMatcher
-                    similarity = SequenceMatcher(None, name_lower, phrase.lower()).ratio()
+                    # Skip if phrase contains only common words
+                    if phrase_words.issubset(common_words):
+                        continue
                     
-                    # If similarity is high (70-99%), it's a potential variation
-                    if 0.7 <= similarity < 1.0:
+                    # Require at least one word overlap with business name
+                    if not phrase_words.intersection(name_words):
+                        continue
+                    
+                    # Check similarity using SequenceMatcher (increased threshold to 85%)
+                    similarity = SequenceMatcher(None, name_lower, phrase_lower).ratio()
+                    
+                    # Only flag high similarity variations (85-99%)
+                    if 0.85 <= similarity < 1.0:
                         potential_variations.append(phrase)
         
         # Remove duplicates and return
