@@ -30,7 +30,7 @@ function PublicScanner() {
   }
 
   const pollForResults = async (id) => {
-    const maxAttempts = 60
+    const maxAttempts = 180  // 9 minutes total (180 * 3 seconds)
     let attempts = 0
 
     const interval = setInterval(async () => {
@@ -39,7 +39,7 @@ function PublicScanner() {
       if (attempts > maxAttempts) {
         clearInterval(interval)
         setScanning(false)
-        toast.error('Scan is taking longer than expected. Please try again.')
+        toast.error('Scan is taking longer than expected. The site may be too large or complex.')
         return
       }
 

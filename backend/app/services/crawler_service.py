@@ -447,9 +447,10 @@ class CrawlerService:
                 self.alt_analyzer.extract_business_context(homepage_html, self.base_url)
                 print(f"Business context: {self.alt_analyzer.business_context}")
             
-            # Analyze alt text quality for all collected images
-            print(f"Analyzing {len(self.images_to_analyze)} images with alt text...")
-            poor_quality_issues = self.alt_analyzer.batch_analyze_images(self.images_to_analyze)
+            # Analyze alt text quality for sample of images (limit to 30 to avoid timeout)
+            sample_images = self.images_to_analyze[:30]
+            print(f"Analyzing {len(sample_images)} sample images with alt text (out of {len(self.images_to_analyze)} total)...")
+            poor_quality_issues = self.alt_analyzer.batch_analyze_images(sample_images)
             
             # Add poor quality alt text issues to results
             for issue in poor_quality_issues:
