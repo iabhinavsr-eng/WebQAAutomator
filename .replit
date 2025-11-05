@@ -5,7 +5,7 @@ integrations = ["python_openai_ai_integrations:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["freetype", "gitFull", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "playwright-driver", "tcl", "tk", "zlib", "xorg.libxcb", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXfixes", "mesa", "alsa-lib", "at-spi2-atk", "cups", "nspr", "nss", "libdrm", "libxkbcommon", "pango", "cairo", "dbus"]
+packages = ["freetype", "gitFull", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "playwright-driver", "tcl", "tk", "zlib", "xorg.libxcb", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXfixes", "mesa", "alsa-lib", "at-spi2-atk", "cups", "nspr", "nss", "libdrm", "libxkbcommon", "pango", "cairo", "dbus", "chromium", "xorg.libXext", "xorg.libXrandr", "atk", "expat", "glib"]
 
 [workflows]
 runButton = "Project"

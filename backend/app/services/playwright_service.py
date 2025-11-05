@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import os
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -26,15 +27,34 @@ class PlaywrightService:
         
     async def __aenter__(self):
         self.playwright = await async_playwright().start()
-        self.browser = await self.playwright.chromium.launch(
-            headless=True,
-            args=[
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-gpu'
-            ]
-        )
+        
+        # Find system Chromium installed via Nix
+        chromium_path = shutil.which('chromium') or shutil.which('chromium-browser')
+        
+        if chromium_path:
+            logger.info(f"Using system Chromium at: {chromium_path}")
+            self.browser = await self.playwright.chromium.launch(
+                executable_path=chromium_path,
+                headless=True,
+                args=[
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage',
+                    '--disable-gpu',
+                    '--disable-software-rasterizer'
+                ]
+            )
+        else:
+            logger.warning("System Chromium not found, using Playwright's bundled browser")
+            self.browser = await self.playwright.chromium.launch(
+                headless=True,
+                args=[
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage',
+                    '--disable-gpu'
+                ]
+            )
         return self
         
     async def __aexit__(self, exc_type, exc_val, exc_tb):

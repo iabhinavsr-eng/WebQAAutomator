@@ -131,7 +131,13 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-11-05 (Latest - Phase 4 Complete):**
+- **2025-11-05 (Latest - All Phases 1-4 Complete & Re-enabled):**
+  - **System Dependencies Installed**: Added Chromium and X11 libraries via Nix for browser automation
+  - **Playwright Configuration**: Updated to use system Chromium browser instead of downloading separate binaries
+  - **Phase 3 & 4 Re-enabled**: Visual testing and form automation now fully operational with proper system dependencies
+  - All 24+ automated QA checks now working including browser-based tests
+
+- **2025-11-05 (Phase 4 Complete):**
   - **Form Validation Testing**:
     - Automated email format validation testing
     - Fills all required fields before testing email validation
