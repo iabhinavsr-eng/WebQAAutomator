@@ -131,7 +131,31 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-11-05 (Latest - Phase 3 Complete):**
+- **2025-11-05 (Latest - Phase 4 Complete):**
+  - **Form Validation Testing**:
+    - Automated email format validation testing
+    - Fills all required fields before testing email validation
+    - Smart select option handling (skips empty placeholder options)
+    - Comprehensive field type support: text, email, tel, select, checkbox, radio, textarea
+    - Skips file inputs (cannot automate without actual files)
+    - Form-specific selectors prevent wrong-form targeting
+  - **Form Submission Automation**:
+    - Fills and submits forms with realistic test data
+    - Monitors submission success (thank you messages, redirects, URL changes)
+    - Detects submission errors and validation failures
+    - Same smart field handling as validation tests
+  - **Email Notification Detection**:
+    - Monitors network requests during form submission
+    - Detects email service API calls (SendGrid, Mailgun, AWS SES, etc.)
+    - Flags forms that may not trigger email notifications
+  - **Edge Case Handling**:
+    - Multi-form pages: Form-specific selectors (form#id or form:nth-of-type)
+    - Dropdowns: Selects first non-empty, non-disabled option (skips placeholders)
+    - File uploads: Skips file inputs with graceful degradation
+    - Required fields: Fills all prerequisites before validation testing
+  - **Architect Review**: Passed after multiple fix iterations (form selectors, select options, file handling)
+
+- **2025-11-05 (Phase 3 Complete):**
   - **Visual & Responsive Testing**:
     - Built VisualTestingService orchestrating multi-viewport screenshots and layout analysis
     - Multi-viewport layout testing across desktop (1920x1080), tablet (768x1024), mobile (375x667)
