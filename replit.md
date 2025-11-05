@@ -131,7 +131,25 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-10-20 (Latest):**
+- **2025-11-05 (Latest - Phase 1 Infrastructure):**
+  - **Extended Database Schema** for advanced QA automation:
+    - Added `visual_assets` table for multi-viewport screenshot storage
+    - Added `form_tests` table for form submission test results  
+    - Added `tracking_events` table for Google Tag event validation
+    - Extended `audit_results` with viewport, media_type, ai_confidence fields
+  - **Created Playwright Orchestration Service**:
+    - Multi-viewport screenshot capture (desktop/tablet/mobile)
+    - Layout issue detection for responsive testing
+    - Form submission automation capabilities
+    - Google Tag event tracking validation
+  - **Built AI Utilities Service**:
+    - Generalized business context extraction (returns structured JSON)
+    - OpenAI Vision API integration for image quality analysis
+    - Business name consistency checker
+    - Typography/spacing consistency analyzer
+  - **Note**: Playwright browser automation requires deployment environment with full system dependencies
+
+- **2025-10-20:**
   - **Added AI-Powered Alt Text Quality Analysis**:
     - Integrated OpenAI (GPT-4o-mini) via Replit AI Integrations
     - Extracts business context from homepage to understand industry/services
@@ -140,7 +158,7 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
     - Provides SEO-optimized alt text recommendations tailored to business
     - Successfully tested: analyzed 69 images, found 62 quality issues with actionable suggestions
   
-- **2025-10-20 (Earlier):** 
+- **2025-10-20 (Initial Setup):** 
   - Initial project setup with Python 3.11 and Node.js 20
   - Implemented public scanner (no login required)
   - Added grouped, expandable issue lists to reduce repetition
