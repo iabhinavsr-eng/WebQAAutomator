@@ -14,6 +14,38 @@ class FormTestingService:
         self.test_phone = "555-123-4567"
         self.test_name = "QA Test User"
         self.test_message = "This is an automated QA test message."
+    
+    async def _select_valid_option(self, page, select_selector: str):
+        """
+        Select first non-empty, non-disabled option from dropdown
+        """
+        try:
+            # Get all options and find first valid one
+            options = await page.evaluate(f'''() => {{
+                const select = document.querySelector('{select_selector}');
+                if (!select) return [];
+                return Array.from(select.options).map((opt, idx) => ({{
+                    index: idx,
+                    value: opt.value,
+                    disabled: opt.disabled
+                }}));
+            }}''')
+            
+            # Find first non-empty, non-disabled option
+            for opt in options:
+                if opt['value'] and not opt['disabled']:
+                    await page.select_option(select_selector, index=opt['index'])
+                    return True
+            
+            # Fallback to index 1 if available (skip first placeholder)
+            if len(options) > 1:
+                await page.select_option(select_selector, index=1)
+                return True
+                
+        except Exception as e:
+            logger.debug(f"Could not select option: {e}")
+        
+        return False
         
     async def run_form_tests(self, url: str, page_html: str) -> Dict[str, List[Dict]]:
         """
@@ -130,27 +162,28 @@ class FormTestingService:
             page = await pw.browser.new_page()
             await page.goto(url, wait_until="networkidle", timeout=30000)
             
-            # Try to submit empty form to test required validation
-            submit_button = await page.query_selector('button[type="submit"], input[type="submit"]')
+            # Build form-specific selector
+            form_selector = f'form#{form_info["id"]}' if form_info['id'] != f'form-{form_info["index"]}' else f'form:nth-of-type({form_info["index"] + 1})'
+            
+            # Find submit button within this specific form
+            submit_button = await page.query_selector(f'{form_selector} button[type="submit"], {form_selector} input[type="submit"]')
             
             if submit_button:
-                # Clear any autofilled data
+                # Test 1: Try to submit empty form
                 for field in form_info['fields']:
                     if field['name']:
                         try:
-                            await page.fill(f'input[name="{field["name"]}"], textarea[name="{field["name"]}"]', '')
+                            field_selector = f'{form_selector} input[name="{field["name"]}"], {form_selector} textarea[name="{field["name"]}"]'
+                            await page.fill(field_selector, '')
                         except:
                             pass
                 
-                # Try to submit
                 await submit_button.click()
                 await asyncio.sleep(1)
                 
-                # Check if form was submitted (URL changed or success message)
                 current_url = page.url
                 page_content = await page.content()
                 
-                # If form submitted without filling required fields, that's an issue
                 required_fields = [f for f in form_info['fields'] if f['required']]
                 if required_fields and (current_url != url or 'success' in page_content.lower() or 'thank' in page_content.lower()):
                     issues.append({
@@ -161,30 +194,65 @@ class FormTestingService:
                         'severity': 'high'
                     })
                 
-                # Test email field validation
+                # Test 2: Email field validation
+                # Reload page for fresh form state
+                await page.goto(url, wait_until="networkidle", timeout=30000)
+                
                 email_fields = [f for f in form_info['fields'] if f['type'] == 'email']
                 for email_field in email_fields:
                     try:
-                        # Fill with invalid email
-                        await page.fill(f'input[name="{email_field["name"]}"]', 'invalid-email')
-                        await submit_button.click()
-                        await asyncio.sleep(0.5)
+                        # Fill ALL other required fields with valid data first
+                        for field in form_info['fields']:
+                            if field['name'] and field['name'] != email_field['name']:
+                                try:
+                                    if field['type'] == 'file':
+                                        # Skip file inputs - cannot automate without actual files
+                                        continue
+                                    elif field['tag'] == 'select':
+                                        # Select first valid (non-empty) option
+                                        select_selector = f'{form_selector} select[name="{field["name"]}"]'
+                                        await self._select_valid_option(page, select_selector)
+                                    elif field['type'] in ['checkbox', 'radio']:
+                                        # Check first option
+                                        check_selector = f'{form_selector} input[name="{field["name"]}"]'
+                                        await page.check(check_selector)
+                                    elif field['type'] == 'tel':
+                                        field_selector = f'{form_selector} input[name="{field["name"]}"]'
+                                        await page.fill(field_selector, self.test_phone)
+                                    elif field['tag'] == 'textarea':
+                                        field_selector = f'{form_selector} textarea[name="{field["name"]}"]'
+                                        await page.fill(field_selector, self.test_message)
+                                    else:
+                                        field_selector = f'{form_selector} input[name="{field["name"]}"]'
+                                        await page.fill(field_selector, "Test Data")
+                                except:
+                                    pass
                         
-                        # Check if validation fired
-                        validation_message = await page.evaluate(f'''() => {{
-                            const field = document.querySelector('input[name="{email_field["name"]}"]');
-                            return field ? field.validationMessage : '';
-                        }}''')
+                        # Now fill email field with INVALID email
+                        email_selector = f'{form_selector} input[name="{email_field["name"]}"]'
+                        await page.fill(email_selector, 'invalid-email')
                         
-                        if not validation_message:
-                            issues.append({
-                                'page_url': url,
-                                'form_id': form_info['id'],
-                                'issue_type': 'missing_email_validation',
-                                'field': email_field['name'],
-                                'details': f"Email field '{email_field['name']}' accepts invalid email format",
-                                'severity': 'medium'
-                            })
+                        # Try to submit
+                        submit_btn = await page.query_selector(f'{form_selector} button[type="submit"], {form_selector} input[type="submit"]')
+                        if submit_btn:
+                            await submit_btn.click()
+                            await asyncio.sleep(0.5)
+                            
+                            # Check if validation fired
+                            validation_message = await page.evaluate(f'''() => {{
+                                const field = document.querySelector('{email_selector}');
+                                return field ? field.validationMessage : '';
+                            }}''')
+                            
+                            if not validation_message:
+                                issues.append({
+                                    'page_url': url,
+                                    'form_id': form_info['id'],
+                                    'issue_type': 'missing_email_validation',
+                                    'field': email_field['name'],
+                                    'details': f"Email field '{email_field['name']}' accepts invalid email format",
+                                    'severity': 'medium'
+                                })
                     except Exception as e:
                         logger.error(f"Email validation test failed: {e}")
             
@@ -208,16 +276,35 @@ class FormTestingService:
             page = await pw.browser.new_page()
             await page.goto(url, wait_until="networkidle", timeout=30000)
             
+            # Build form-specific selector
+            form_selector = f'form#{form_info["id"]}' if form_info['id'] != f'form-{form_info["index"]}' else f'form:nth-of-type({form_info["index"] + 1})'
+            
             # Fill form with test data
             for field in form_info['fields']:
                 field_name = field['name']
                 field_type = field['type']
+                field_tag = field['tag']
                 
                 try:
-                    if field_type == 'email':
-                        value = self.test_email
+                    # Handle different field types
+                    if field_type == 'file':
+                        # Skip file inputs - cannot automate without actual files
+                        logger.debug(f"Skipping file input: {field_name}")
+                        continue
+                    elif field_tag == 'select':
+                        # Select first valid (non-empty) option
+                        select_selector = f'{form_selector} select[name="{field_name}"]'
+                        await self._select_valid_option(page, select_selector)
+                    elif field_type in ['checkbox', 'radio']:
+                        # Check first option
+                        check_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.check(check_selector)
+                    elif field_type == 'email':
+                        field_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.fill(field_selector, self.test_email)
                     elif field_type == 'tel':
-                        value = self.test_phone
+                        field_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.fill(field_selector, self.test_phone)
                     elif field_type in ['text', 'search']:
                         # Try to infer field purpose from name/placeholder
                         field_lower = f"{field_name} {field.get('placeholder', '')}".lower()
@@ -229,19 +316,22 @@ class FormTestingService:
                             value = self.test_email
                         else:
                             value = "Test input"
+                        field_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.fill(field_selector, value)
                     elif field_type == 'number':
-                        value = "12345"
-                    elif field['tag'] == 'textarea':
-                        value = self.test_message
+                        field_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.fill(field_selector, "12345")
+                    elif field_tag == 'textarea':
+                        field_selector = f'{form_selector} textarea[name="{field_name}"]'
+                        await page.fill(field_selector, self.test_message)
                     else:
-                        value = "Test"
-                    
-                    await page.fill(f'input[name="{field_name}"], textarea[name="{field_name}"]', value)
+                        field_selector = f'{form_selector} input[name="{field_name}"]'
+                        await page.fill(field_selector, "Test")
                 except Exception as e:
                     logger.debug(f"Could not fill field {field_name}: {e}")
             
-            # Submit form
-            submit_button = await page.query_selector('button[type="submit"], input[type="submit"]')
+            # Submit form using form-specific selector
+            submit_button = await page.query_selector(f'{form_selector} button[type="submit"], {form_selector} input[type="submit"]')
             if submit_button:
                 initial_url = page.url
                 await submit_button.click()

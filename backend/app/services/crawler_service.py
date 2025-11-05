@@ -428,6 +428,9 @@ class CrawlerService:
             
             # After crawling, run Phase 3 visual tests (sample pages)
             await self.analyze_phase3_checks(homepage_html)
+            
+            # After crawling, run Phase 4 form tests (sample pages)
+            await self.analyze_phase4_checks()
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -657,6 +660,89 @@ class CrawlerService:
             
         except Exception as e:
             print(f"Error during Phase 3 visual testing: {e}")
+    
+    async def analyze_phase4_checks(self):
+        """Run Phase 4 form tests on sample pages after crawling completes"""
+        if not self.pages_data:
+            return
+        
+        try:
+            from backend.app.services.form_testing_service import FormTestingService
+            
+            print(f"Running Phase 4 form tests on sample pages...")
+            
+            form_service = FormTestingService()
+            
+            # Test forms on first 3 pages
+            sample_pages = self.pages_data[:3]
+            
+            for page_data in sample_pages:
+                url = page_data['url']
+                html = page_data['html']
+                
+                print(f"Form testing: {url}")
+                
+                form_results = await form_service.run_form_tests(url, html)
+                
+                # Add validation issues
+                for validation_issue in form_results.get('validation_issues', []):
+                    severity_map = {
+                        'high': Severity.HIGH,
+                        'medium': Severity.MEDIUM,
+                        'low': Severity.LOW
+                    }
+                    
+                    self.results.append({
+                        'category': CheckCategory.DEVELOPMENT,
+                        'check_name': 'Form Validation Issue',
+                        'status': CheckStatus.FAIL,
+                        'severity': severity_map.get(validation_issue['severity'], Severity.MEDIUM),
+                        'page_url': validation_issue['page_url'],
+                        'details': f"{validation_issue['issue_type']}: {validation_issue['details']}"
+                    })
+                
+                # Add submission results
+                for submission in form_results.get('submission_results', []):
+                    if submission.get('submitted') and submission.get('success_indicators'):
+                        self.results.append({
+                            'category': CheckCategory.CONTENT,
+                            'check_name': 'Form Submission Success',
+                            'status': CheckStatus.PASS,
+                            'severity': Severity.LOW,
+                            'page_url': submission['page_url'],
+                            'details': f"Form submitted successfully with indicators: {', '.join(submission['success_indicators'])}"
+                        })
+                    elif submission.get('submitted'):
+                        self.results.append({
+                            'category': CheckCategory.DEVELOPMENT,
+                            'check_name': 'Form Submission Unclear',
+                            'status': CheckStatus.WARNING,
+                            'severity': Severity.MEDIUM,
+                            'page_url': submission['page_url'],
+                            'details': 'Form submitted but no clear success indicators (no thank you message, redirect, or confirmation)'
+                        })
+                
+                # Add email notification issues
+                for email_issue in form_results.get('email_notification_issues', []):
+                    severity_map = {
+                        'high': Severity.HIGH,
+                        'medium': Severity.MEDIUM,
+                        'low': Severity.LOW
+                    }
+                    
+                    self.results.append({
+                        'category': CheckCategory.CONTENT,
+                        'check_name': 'Email Notification Missing',
+                        'status': CheckStatus.WARNING,
+                        'severity': severity_map.get(email_issue['severity'], Severity.LOW),
+                        'page_url': email_issue['page_url'],
+                        'details': email_issue['details']
+                    })
+            
+            print(f"Phase 4 form tests complete on {len(sample_pages)} pages")
+            
+        except Exception as e:
+            print(f"Error during Phase 4 form testing: {e}")
     
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
