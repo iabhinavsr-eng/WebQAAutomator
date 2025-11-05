@@ -425,6 +425,9 @@ class CrawlerService:
             
             # After crawling, run Phase 2 analyses
             await self.analyze_phase2_checks()
+            
+            # After crawling, run Phase 3 visual tests (sample pages)
+            await self.analyze_phase3_checks(homepage_html)
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -571,6 +574,89 @@ class CrawlerService:
         except Exception as e:
             print(f"Error during Phase 2 analysis: {e}")
             # Continue without Phase 2 analysis if it fails
+    
+    async def analyze_phase3_checks(self, homepage_html: str):
+        """Run Phase 3 visual tests on sample pages after crawling completes"""
+        if not self.pages_data:
+            return
+        
+        try:
+            from backend.app.services.visual_testing_service import VisualTestingService
+            
+            print(f"Running Phase 3 visual tests on sample pages...")
+            
+            visual_service = VisualTestingService()
+            
+            sample_pages = self.pages_data[:3]
+            
+            for page_data in sample_pages:
+                url = page_data['url']
+                html = page_data['html']
+                
+                print(f"Visual testing: {url}")
+                
+                visual_results = await visual_service.run_visual_tests(
+                    url, 
+                    html,
+                    homepage_html if url != self.base_url else None
+                )
+                
+                for layout_issue in visual_results.get('layout_issues', []):
+                    self.results.append({
+                        'category': CheckCategory.DESIGN,
+                        'check_name': 'Responsive Layout Issue',
+                        'status': CheckStatus.FAIL,
+                        'severity': Severity.HIGH if layout_issue['severity'] == 'high' else Severity.MEDIUM,
+                        'page_url': layout_issue['page_url'],
+                        'details': f"{layout_issue['issue_type']} on {layout_issue['viewport']}: {layout_issue['details']}"
+                    })
+                
+                for image_issue in visual_results.get('image_quality_issues', []):
+                    severity_map = {
+                        'high': Severity.HIGH,
+                        'medium': Severity.MEDIUM,
+                        'low': Severity.LOW
+                    }
+                    
+                    self.results.append({
+                        'category': CheckCategory.DESIGN,
+                        'check_name': 'Low Quality Image',
+                        'status': CheckStatus.FAIL,
+                        'severity': severity_map.get(image_issue['severity'], Severity.MEDIUM),
+                        'page_url': image_issue['page_url'],
+                        'details': f"Image: {image_issue['image_url']} | Quality: {image_issue['quality_score']}/100 | Issues: {', '.join(image_issue['problems'])}"
+                    })
+                
+                for flicker_issue in visual_results.get('flickering_issues', []):
+                    self.results.append({
+                        'category': CheckCategory.DEVELOPMENT,
+                        'check_name': 'Page Flickering Detected',
+                        'status': CheckStatus.FAIL,
+                        'severity': Severity.HIGH if flicker_issue['severity'] == 'high' else Severity.MEDIUM,
+                        'page_url': flicker_issue['page_url'],
+                        'details': f"{flicker_issue['details']} (avg change: {flicker_issue['avg_change']}%)"
+                    })
+                
+                for typo_issue in visual_results.get('typography_issues', []):
+                    severity_map = {
+                        'high': Severity.HIGH,
+                        'medium': Severity.MEDIUM,
+                        'low': Severity.LOW
+                    }
+                    
+                    self.results.append({
+                        'category': CheckCategory.DESIGN,
+                        'check_name': 'Typography Inconsistency',
+                        'status': CheckStatus.WARNING,
+                        'severity': severity_map.get(typo_issue['severity'], Severity.LOW),
+                        'page_url': typo_issue['page_url'],
+                        'details': typo_issue['details']
+                    })
+            
+            print(f"Phase 3 visual tests complete on {len(sample_pages)} pages")
+            
+        except Exception as e:
+            print(f"Error during Phase 3 visual testing: {e}")
     
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
