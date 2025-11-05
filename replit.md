@@ -131,7 +131,26 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
 - `SESSION_SECRET` - Session management secret
 
 ## Recent Changes
-- **2025-11-05 (Latest - Phase 1 Infrastructure):**
+- **2025-11-05 (Latest - Phase 2 Complete):**
+  - **Brand Consistency Automation**:
+    - Implemented BrandConsistencyService with AI-powered business name extraction
+    - Fuzzy matching algorithm detects typos, capitalization issues, and variants
+    - Uses SequenceMatcher with 70-99% similarity threshold
+    - Tokenizes text into n-grams (1 to max_words) for comprehensive detection
+    - Supports single-word and multi-word business names
+    - Severity scoring: <85% similarity = high, ≥85% = medium
+    - Successfully detects: "Acme" vs "Acne", "Acme Plumbing" vs "Acme Plubming", capitalization differences
+  - **Service Area Detection**: Regex-based location statement validation
+  - **Lead Magnet Validation**: Checks CTA buttons redirect to blog posts
+  - **Enhanced Google Tag Tracking**:
+    - Phone click tracking (onclick, data-event, classes)
+    - Email click tracking validation
+    - Form submission event tracking
+    - Call tracking service detection (CallRail, etc.)
+  - **Crawler Integration**: All Phase 2 checks run after crawl completes, batch-process stored page HTML
+  - **Architect Review**: Passed after fixing fuzzy matching logic (removed word-overlap filter)
+
+- **2025-11-05 (Phase 1 Infrastructure):**
   - **Extended Database Schema** for advanced QA automation:
     - Added `visual_assets` table for multi-viewport screenshot storage
     - Added `form_tests` table for form submission test results  
@@ -169,10 +188,20 @@ WebQA Automator is a full-stack QA automation platform that runs end-to-end qual
   - Enhanced SEO checks (canonical tags, schema markup, URL structure)
   - Fixed database schema to allow NULL owner_id for public scans
 
-## Future Enhancements (Phase 2)
-- APScheduler for recurring automated scans
-- SendGrid email notifications for new issues
-- Slack webhook integration for failed QA alerts
-- Automated screenshot capture with Playwright
-- LanguageTool API for advanced content analysis
-- Comprehensive pytest test suite
+## Future Enhancements (Next Phases)
+- **Phase 3 (Visual & Responsive Testing):**
+  - Multi-viewport screenshot capture (desktop/tablet/mobile)
+  - Layout issue detection for responsive design
+  - Image quality analysis with OpenAI Vision
+  - Flickering detection using frame comparison
+  - Font and spacing consistency validation
+- **Phase 4 (Forms & Email Testing):**
+  - Form backend validation testing
+  - Form submission automation
+  - Email notification verification
+- **Phase 5 (Polish & Infrastructure):**
+  - APScheduler for recurring automated scans
+  - SendGrid email notifications for new issues
+  - Slack webhook integration for failed QA alerts
+  - LanguageTool API for advanced content analysis
+  - Comprehensive pytest test suite
