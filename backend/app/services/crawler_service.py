@@ -583,6 +583,10 @@ class CrawlerService:
         if not self.pages_data:
             return
         
+        # Temporarily disabled - Playwright browser automation requires additional setup
+        print(f"Phase 3 visual tests skipped (requires Playwright browser installation)")
+        return
+        
         try:
             from backend.app.services.visual_testing_service import VisualTestingService
             
@@ -665,6 +669,10 @@ class CrawlerService:
         """Run Phase 4 form tests on sample pages after crawling completes"""
         if not self.pages_data:
             return
+        
+        # Temporarily disabled - Playwright browser automation requires additional setup
+        print(f"Phase 4 form tests skipped (requires Playwright browser installation)")
+        return
         
         try:
             from backend.app.services.form_testing_service import FormTestingService
