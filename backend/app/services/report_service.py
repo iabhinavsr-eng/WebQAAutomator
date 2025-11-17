@@ -239,11 +239,15 @@ class ReportService:
                         
                         # Error details
                         details = error.get('details', {})
-                        if isinstance(details, str):
+                        if details is None:
+                            details = {}
+                        elif isinstance(details, str):
                             try:
                                 details = json.loads(details)
                             except:
                                 details = {'message': details}
+                        elif not isinstance(details, dict):
+                            details = {}
                         
                         # Description
                         description = details.get('description', details.get('message', 'No description available'))
