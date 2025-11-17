@@ -58,6 +58,15 @@ export const reportsAPI = {
       responseType: 'blob',
     })
   },
+  downloadErrorsReport: (scanId) => {
+    const token = localStorage.getItem('token')
+    return axios.get(`${API_BASE_URL}/reports/errors/${scanId}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      responseType: 'blob',
+    })
+  },
 }
 
 export default api

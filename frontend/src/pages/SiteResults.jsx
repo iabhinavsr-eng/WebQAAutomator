@@ -57,6 +57,24 @@ function SiteResults({ setIsAuthenticated }) {
     }
   }
 
+  const handleDownloadErrorsReport = async () => {
+    if (!selectedScan) return
+
+    try {
+      const response = await reportsAPI.downloadErrorsReport(selectedScan.id)
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', `errors_report_${selectedScan.id}.pdf`)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      toast.success('Error report downloaded!')
+    } catch (error) {
+      toast.error('Failed to download error report')
+    }
+  }
+
   const getCategoryData = () => {
     if (!selectedScan) return []
 
@@ -138,9 +156,15 @@ function SiteResults({ setIsAuthenticated }) {
               <div className="bg-white rounded-lg shadow p-6">
                 <button
                   onClick={handleDownloadReport}
-                  className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors mb-3"
                 >
                   Download PDF Report
+                </button>
+                <button
+                  onClick={handleDownloadErrorsReport}
+                  className="w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  Export Errors as PDF
                 </button>
               </div>
             </div>
