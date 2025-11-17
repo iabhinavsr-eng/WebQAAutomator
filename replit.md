@@ -17,14 +17,14 @@ I prefer detailed explanations and want iterative development. Ask before making
 
 ### UI/UX Decisions
 - **Frontend:** React with Vite and TailwindCSS for a responsive and modern interface.
-- **Reporting:** Generates comprehensive PDF reports with A-F grading and expandable issue lists.
+- **Reporting:** Generates comprehensive PDF reports with A-F grading, expandable issue lists, and clickable URLs for easy navigation to problem pages.
 - **Visuals:** Visual diff viewer for regression testing, multi-viewport layout testing across desktop, tablet, and mobile.
 
 ### Technical Implementations
 - **Content Testing:** Detects and verifies CTAs, validates button/link text relevance, checks for clear call-to-action elements. Includes AI-powered spell checking.
 - **Links & Redirection:** Crawls and verifies all internal/external links, detects 404 errors, checks for sitemap.xml and robots.txt, flags redirects and server errors.
 - **Logo & Branding:** Validates favicon and logo presence.
-- **Images Testing:** Verifies alt text presence, and uses AI for alt text quality analysis and SEO-optimized recommendations. Detects duplicate images.
+- **Images Testing:** Verifies alt text presence (skips decorative icons like Font Awesome, SVG icons, aria-hidden elements), and uses AI for alt text quality analysis and SEO-optimized recommendations. Detects duplicate images.
 - **SEO Testing:** Verifies title tags, meta descriptions, canonical tags, clean URLs, schema markup, H1 tags, and heading hierarchy. Flags generic link text.
 - **Forms Testing:** Detects forms, checks required field validation, verifies submit buttons, and automates form submission with realistic data.
 - **Google Tag Testing:** Validates GTM and GA4 presence, detects analytics and conversion tracking scripts, including phone/email click tracking.
