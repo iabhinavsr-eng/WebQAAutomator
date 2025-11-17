@@ -30,7 +30,7 @@ I prefer detailed explanations and want iterative development. Ask before making
 - **Google Tag Testing:** Validates GTM and GA4 presence, detects analytics and conversion tracking scripts, including phone/email click tracking.
 - **Development Testing:** Checks for HTTPS vs HTTP assets, detects server errors, monitors page load timeouts, verifies Content-Type headers.
 - **Accessibility:** Checks for missing alt text, form labels, ARIA attributes, button accessibility, and heading hierarchy.
-- **Brand Consistency:** AI-powered business name extraction with fuzzy matching for typos and capitalization.
+- **Brand Consistency:** AI-powered business name extraction with strict typo detection (95%+ similarity, exact word count matching) to minimize false positives.
 - **Visual & Responsive Testing:** Multi-viewport screenshot capture, detection of horizontal/content overflow, flickering detection, typography consistency checking.
 - **Advanced Features:** Lead magnet validation, reviews page testing, social media link validation, Google Business Listing link detection, contact information validation.
 

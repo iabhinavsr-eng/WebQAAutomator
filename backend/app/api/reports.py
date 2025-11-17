@@ -9,13 +9,14 @@ from ..services.report_service import ReportService
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
-@router.get("/{scan_id}")
+@router.get("/{site_id}")
 def download_report(
-    scan_id: int,
+    site_id: int,
     db: Session = Depends(get_db)
 ):
     """Download PDF report for a scan (public access)"""
-    scan = db.query(Scan).filter(Scan.id == scan_id).first()
+    # Get the latest scan for this site
+    scan = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).first()
     if not scan:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -52,18 +53,19 @@ def download_report(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f"attachment; filename=qa_report_{scan_id}.pdf"
+            "Content-Disposition": f"attachment; filename=qa_report_{site_id}.pdf"
         }
     )
 
-@router.get("/errors/{scan_id}")
+@router.get("/errors/{site_id}")
 def download_errors_report(
-    scan_id: int,
+    site_id: int,
     db: Session = Depends(get_db)
 ):
     """Download comprehensive PDF report of all errors for a scan (public access)"""
     try:
-        scan = db.query(Scan).filter(Scan.id == scan_id).first()
+        # Get the latest scan for this site
+        scan = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).first()
         if not scan:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -101,7 +103,7 @@ def download_errors_report(
             content=pdf_bytes,
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f"attachment; filename=errors_report_{scan_id}.pdf"
+                "Content-Disposition": f"attachment; filename=errors_report_{site_id}.pdf"
             }
         )
     except HTTPException:
