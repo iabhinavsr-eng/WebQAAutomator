@@ -330,7 +330,7 @@ function PublicScanner() {
               <div className="bg-white rounded-lg shadow-xl p-8 text-center">
                 <h3 className="text-xl font-semibold mb-2">Want More Features?</h3>
                 <p className="text-gray-600 mb-4">
-                  Create a free account to access PDF reports, historical tracking, and advanced analytics
+                  Create a free account to access historical tracking, trend analysis, and advanced analytics
                 </p>
                 <a
                   href="/login"
