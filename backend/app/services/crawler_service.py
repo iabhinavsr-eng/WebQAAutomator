@@ -161,6 +161,29 @@ class CrawlerService:
             if any(domain in img_src for domain in skip_domains):
                 continue
             
+            # Skip decorative icons (Font Awesome, icons, aria-hidden, role=presentation)
+            img_class = img.get('class', [])
+            if isinstance(img_class, list):
+                img_class_str = ' '.join(img_class)
+            else:
+                img_class_str = str(img_class)
+            
+            is_decorative_icon = (
+                # Font Awesome icons
+                any(fa in img_class_str.lower() for fa in ['fa-', 'fas', 'far', 'fab', 'fal', 'fad']) or
+                # Icon classes
+                'icon' in img_class_str.lower() or
+                # Aria hidden (decorative)
+                img.get('aria-hidden') == 'true' or
+                # Role presentation (decorative)
+                img.get('role') == 'presentation' or
+                # SVG icons embedded as img
+                (img_src and '.svg' in img_src and any(keyword in img_src.lower() for keyword in ['icon', 'sprite']))
+            )
+            
+            if is_decorative_icon:
+                continue
+            
             # Get full image URL
             if img_src:
                 if img_src.startswith('http'):
