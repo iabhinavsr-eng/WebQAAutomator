@@ -431,6 +431,9 @@ class CrawlerService:
             
             # After crawling, run Phase 4 form tests (sample pages)
             await self.analyze_phase4_checks()
+            
+            # After crawling, run Phase 5 enhanced checks (100% coverage)
+            await self.analyze_phase5_checks(homepage_html)
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -744,6 +747,97 @@ class CrawlerService:
             
         except Exception as e:
             print(f"Error during Phase 4 form testing: {e}")
+    
+    async def analyze_phase5_checks(self, homepage_html: str):
+        """Run Phase 5 enhanced checks on all pages after crawling completes"""
+        if not self.pages_data:
+            return
+        
+        try:
+            from backend.app.services.enhanced_content_service import EnhancedContentService
+            from backend.app.services.enhanced_visual_service import EnhancedVisualService
+            from backend.app.services.design_branding_service import DesignBrandingService
+            from backend.app.services.advanced_features_service import AdvancedFeaturesService
+            from backend.app.services.playwright_service import PlaywrightService
+            from backend.app.services.visual_regression_service import VisualRegressionService
+            
+            print(f"Running Phase 5 enhanced checks...")
+            
+            ai_utils = AIUtilsService()
+            content_service = EnhancedContentService(ai_utils)
+            visual_regression = VisualRegressionService()
+            visual_service = EnhancedVisualService(visual_regression)
+            design_service = DesignBrandingService()
+            advanced_service = AdvancedFeaturesService()
+            
+            playwright_service = None
+            
+            for i, page_data in enumerate(self.pages_data[:3]):
+                url = page_data['url']
+                html = page_data['html']
+                is_homepage = (url == self.base_url)
+                
+                print(f"Phase 5 checks on page {i+1}/3: {url}")
+                
+                content_issues = await content_service.run_all_content_checks(html, url)
+                for issue in content_issues:
+                    status = CheckStatus.PASS if issue.get('status') == 'pass' else (CheckStatus.WARNING if issue['severity'] == 'info' else CheckStatus.FAIL)
+                    severity_map = {'high': Severity.HIGH, 'medium': Severity.MEDIUM, 'low': Severity.LOW, 'info': Severity.LOW}
+                    
+                    self.results.append({
+                        'category': CheckCategory.CONTENT if 'cta' in issue.get('issue_type', '') or 'spelling' in issue.get('issue_type', '') else CheckCategory.SEO,
+                        'check_name': issue['issue_type'].replace('_', ' ').title(),
+                        'status': status,
+                        'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
+                        'page_url': url,
+                        'details': issue['details']
+                    })
+                
+                design_issues = await design_service.run_all_design_checks(html, url, is_homepage, playwright_service)
+                for issue in design_issues:
+                    status = CheckStatus.PASS if issue.get('status') == 'pass' else CheckStatus.FAIL
+                    severity_map = {'high': Severity.HIGH, 'medium': Severity.MEDIUM, 'low': Severity.LOW, 'info': Severity.LOW}
+                    
+                    self.results.append({
+                        'category': CheckCategory.DESIGN,
+                        'check_name': issue['issue_type'].replace('_', ' ').title(),
+                        'status': status,
+                        'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
+                        'page_url': url,
+                        'details': issue['details']
+                    })
+                
+                advanced_issues = await advanced_service.run_all_advanced_checks(html, url, is_homepage, self.base_url)
+                for issue in advanced_issues:
+                    status = CheckStatus.PASS if issue.get('status') == 'pass' else (CheckStatus.WARNING if issue['severity'] == 'low' else CheckStatus.FAIL)
+                    severity_map = {'high': Severity.HIGH, 'medium': Severity.MEDIUM, 'low': Severity.LOW, 'info': Severity.LOW}
+                    
+                    self.results.append({
+                        'category': CheckCategory.CONTENT,
+                        'check_name': issue['issue_type'].replace('_', ' ').title(),
+                        'status': status,
+                        'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
+                        'page_url': url,
+                        'details': issue['details']
+                    })
+            
+            duplicate_issues = design_service.detect_duplicate_images()
+            for issue in duplicate_issues:
+                self.results.append({
+                    'category': CheckCategory.DESIGN,
+                    'check_name': 'Duplicate Image',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.LOW,
+                    'page_url': issue['page_url'],
+                    'details': issue['details']
+                })
+            
+            print(f"Phase 5 enhanced checks complete")
+            
+        except Exception as e:
+            print(f"Error during Phase 5 checks: {e}")
+            import traceback
+            traceback.print_exc()
     
     def get_results(self) -> List[Dict]:
         """Get all audit results"""

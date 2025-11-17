@@ -1,255 +1,53 @@
 # WebQA Automator
 
 ## Overview
-WebQA Automator is a full-stack QA automation platform that runs end-to-end quality checks on websites. It automatically scores sites across Development, Design, Content, SEO, Accessibility, and Performance dimensions.
+WebQA Automator is a full-stack QA automation platform designed to perform end-to-end quality checks on websites. It automatically scores sites across Development, Design, Content, SEO, Accessibility, and Performance dimensions, providing comprehensive reports with actionable insights.
 
-**Created:** October 20, 2025  
-**Status:** In Development
+**Purpose:**
+- Crawl and audit websites automatically (up to 400 pages).
+- Run 20+ automated QA checks across various categories.
+- Generate comprehensive reports with A-F grading and grouped, expandable issue lists.
+- Offer a public scanner without login for easy testing.
+- Show exact URLs for identified issues to facilitate fixes.
 
-## Purpose
-- Crawl and audit websites automatically (up to 400 pages)
-- Run 20+ automated QA checks across Development, Design, Content, SEO, and Accessibility
-- Generate comprehensive reports with A-F grading and grouped, expandable issue lists
-- Public scanner available without login for easy testing
-- Show exact URLs where issues are found for actionable fixes
+## User Preferences
+I prefer detailed explanations and want iterative development. Ask before making major changes. I do not want changes to be made to the `docs` folder.
 
-## Automated QA Checks (24 Categories)
+## System Architecture
 
-### Content Testing
-- Detect and verify presence of CTAs ("Contact Us," "Call Us," etc.)
-- Validate that button and link text are contextually relevant (not generic like "Click here")
-- Check for clear call-to-action elements on each page
+### UI/UX Decisions
+- **Frontend:** React with Vite and TailwindCSS for a responsive and modern interface.
+- **Reporting:** Generates comprehensive PDF reports with A-F grading and expandable issue lists.
+- **Visuals:** Visual diff viewer for regression testing, multi-viewport layout testing across desktop, tablet, and mobile.
 
-### Links & Redirection
-- Crawl and verify all internal/external links for valid redirection
-- Detect 404 errors and broken links
-- Check for sitemap.xml and robots.txt
-- Flag redirects and server errors
+### Technical Implementations
+- **Content Testing:** Detects and verifies CTAs, validates button/link text relevance, checks for clear call-to-action elements. Includes AI-powered spell checking.
+- **Links & Redirection:** Crawls and verifies all internal/external links, detects 404 errors, checks for sitemap.xml and robots.txt, flags redirects and server errors.
+- **Logo & Branding:** Validates favicon and logo presence.
+- **Images Testing:** Verifies alt text presence, and uses AI for alt text quality analysis and SEO-optimized recommendations. Detects duplicate images.
+- **SEO Testing:** Verifies title tags, meta descriptions, canonical tags, clean URLs, schema markup, H1 tags, and heading hierarchy. Flags generic link text.
+- **Forms Testing:** Detects forms, checks required field validation, verifies submit buttons, and automates form submission with realistic data.
+- **Google Tag Testing:** Validates GTM and GA4 presence, detects analytics and conversion tracking scripts, including phone/email click tracking.
+- **Development Testing:** Checks for HTTPS vs HTTP assets, detects server errors, monitors page load timeouts, verifies Content-Type headers.
+- **Accessibility:** Checks for missing alt text, form labels, ARIA attributes, button accessibility, and heading hierarchy.
+- **Brand Consistency:** AI-powered business name extraction with fuzzy matching for typos and capitalization.
+- **Visual & Responsive Testing:** Multi-viewport screenshot capture, detection of horizontal/content overflow, flickering detection, typography consistency checking.
+- **Advanced Features:** Lead magnet validation, reviews page testing, social media link validation, Google Business Listing link detection, contact information validation.
 
-### Logo & Branding
-- Validate favicon exists and loads correctly
-- Check for logo presence on homepage
+### System Design Choices
+- **Backend:** FastAPI for a RESTful API with async support.
+- **Database:** PostgreSQL with SQLAlchemy ORM.
+- **Authentication:** JWT-based with Admin and QA user roles.
+- **Crawler:** Orchestrates site auditing, including Playwright for browser automation, multi-viewport screenshots, and form interactions.
+- **AI Utilities Service:** Generalized business context extraction, OpenAI Vision API integration for image quality analysis, business name consistency, typography/spacing consistency.
 
-### Images Testing
-- Verify all images have alt text (ignores Facebook/tracking pixels)
-- **AI-Powered Alt Text Quality Analysis**: Uses OpenAI to detect poor quality alt text and provide SEO-optimized recommendations
-  - Extracts business context from homepage to understand industry
-  - Detects generic/filename-based alt text (e.g., "image1.jpg", "photo", "banner")
-  - Identifies alt text mismatched with business type
-  - Provides tailored SEO recommendations based on business context
-- Show exact image URLs with quality issues
-- Categorized under Accessibility (missing alt) and SEO (poor quality alt)
-
-### SEO Testing
-- Verify title tags and meta descriptions on all pages
-- Check for canonical tags
-- Validate clean, SEO-friendly URLs (no query parameters)
-- Detect schema markup (structured data)
-- Check for H1 tags and heading hierarchy
-- Flag generic link text that hurts SEO
-
-### Forms Testing
-- Detect forms and check for required field validation
-- Verify submit buttons are present
-- Check form structure and inputs
-
-### Google Tag Testing
-- Validate Google Tag Manager (GTM) presence
-- Check for Google Analytics (GA4) tracking
-- Detect analytics and conversion tracking scripts
-
-### Development Testing
-- Check for HTTPS vs HTTP assets
-- Detect server errors (500s)
-- Monitor page load timeouts (>10 seconds)
-- Verify Content-Type headers
-
-### Accessibility
-- Missing alt text on images
-- Form labels and ARIA attributes
-- Button accessibility
-- Heading hierarchy validation
-
-## Tech Stack
-- **Frontend:** React + Vite + TailwindCSS
-- **Backend:** Python FastAPI
-- **Database:** PostgreSQL with SQLAlchemy ORM
-- **Authentication:** JWT-based with Admin and QA user roles
-- **AI Integration:** OpenAI via Replit AI Integrations (GPT-4o-mini) for intelligent alt text analysis
-- **API Documentation:** Swagger UI (auto-generated by FastAPI)
-
-## Project Architecture
-
-### Backend (`/backend`)
-- **FastAPI** RESTful API with async support
-- **SQLAlchemy** ORM for database operations
-- **JWT authentication** with role-based access control
-- **Core modules:**
-  - Site audit engine (crawler, SEO, content validation)
-  - AI-powered alt text quality analyzer (OpenAI integration)
-  - Accessibility checker (axe-core integration)
-  - Performance metrics (PageSpeed Insights API)
-  - Visual regression (image diff with Pillow)
-  - PDF report generator (reportlab)
-
-### Frontend (`/frontend`)
-- **React** with Vite for fast development
-- **TailwindCSS** for responsive styling
-- **Key pages:**
-  - Dashboard with filterable sites table
-  - Detailed results with tabbed sections
-  - Visual diff viewer for regression testing
-  - Login and user management
-
-### Database Schema
-- **users:** id, email, password_hash, role (admin/qa), created_at
-- **sites:** id, url, owner_id, last_scanned, qa_score, status, created_at
-- **scans:** id, site_id, scan_date, overall_score, grade
-- **audit_results:** id, scan_id, category, check_name, status, severity, details
-
-## API Endpoints
-- `POST /api/auth/login` - User authentication
-- `POST /api/auth/register` - User registration (admin only)
-- `GET /api/sites` - List all audited sites
-- `POST /api/sites` - Add new site
-- `POST /api/scan` - Trigger new scan for a URL
-- `GET /api/results/{site_id}` - Get audit results
-- `GET /api/report/{site_id}` - Download PDF report
-- `GET /api/scans/{scan_id}` - Get specific scan details
-
-## User Roles
-- **Admin:** Full access - manage users, delete results, configure settings
-- **QA User:** Trigger scans, view results, download reports
-
-## Environment Variables
-- `DATABASE_URL` - PostgreSQL connection string
-- `JWT_SECRET` - Secret key for JWT token generation
-- `AI_INTEGRATIONS_OPENAI_BASE_URL` - Replit AI Integrations OpenAI endpoint (auto-configured)
-- `AI_INTEGRATIONS_OPENAI_API_KEY` - Replit AI Integrations API key (auto-configured)
-- `PAGESPEED_API_KEY` - Google PageSpeed Insights API key
-- `SENDGRID_API_KEY` - (Optional) For email notifications
-- `SESSION_SECRET` - Session management secret
-
-## Recent Changes
-- **2025-11-05 (Latest - All Phases 1-4 Complete & Re-enabled):**
-  - **System Dependencies Installed**: Added Chromium and X11 libraries via Nix for browser automation
-  - **Playwright Configuration**: Updated to use system Chromium browser instead of downloading separate binaries
-  - **Phase 3 & 4 Re-enabled**: Visual testing and form automation now fully operational with proper system dependencies
-  - All 24+ automated QA checks now working including browser-based tests
-
-- **2025-11-05 (Phase 4 Complete):**
-  - **Form Validation Testing**:
-    - Automated email format validation testing
-    - Fills all required fields before testing email validation
-    - Smart select option handling (skips empty placeholder options)
-    - Comprehensive field type support: text, email, tel, select, checkbox, radio, textarea
-    - Skips file inputs (cannot automate without actual files)
-    - Form-specific selectors prevent wrong-form targeting
-  - **Form Submission Automation**:
-    - Fills and submits forms with realistic test data
-    - Monitors submission success (thank you messages, redirects, URL changes)
-    - Detects submission errors and validation failures
-    - Same smart field handling as validation tests
-  - **Email Notification Detection**:
-    - Monitors network requests during form submission
-    - Detects email service API calls (SendGrid, Mailgun, AWS SES, etc.)
-    - Flags forms that may not trigger email notifications
-  - **Edge Case Handling**:
-    - Multi-form pages: Form-specific selectors (form#id or form:nth-of-type)
-    - Dropdowns: Selects first non-empty, non-disabled option (skips placeholders)
-    - File uploads: Skips file inputs with graceful degradation
-    - Required fields: Fills all prerequisites before validation testing
-  - **Architect Review**: Passed after multiple fix iterations (form selectors, select options, file handling)
-
-- **2025-11-05 (Phase 3 Complete):**
-  - **Visual & Responsive Testing**:
-    - Built VisualTestingService orchestrating multi-viewport screenshots and layout analysis
-    - Multi-viewport layout testing across desktop (1920x1080), tablet (768x1024), mobile (375x667)
-    - Detects horizontal overflow, content overflow, and major layout differences between viewports
-    - Runs on first 3 pages (sample) for performance optimization
-  - **AI-Powered Image Quality Analysis**:
-    - Uses OpenAI Vision API to analyze images for quality issues
-    - Detects blurriness, pixelation, poor lighting, and awkward cropping
-    - Returns quality score 0-100 with specific improvement recommendations
-    - Analyzes up to 10 images per page
-  - **Flickering Detection**:
-    - Captures 3 screenshots 1 second apart
-    - Frame-by-frame comparison using VisualRegressionService
-    - Flags pages with >5% average change as unstable
-    - High severity for >15% change (animations/loading issues)
-  - **Typography Consistency Checker**:
-    - Extracts fonts from CSS styles and Google Fonts links
-    - Compares page typography against homepage baseline
-    - Detects inconsistent font families and excessive variations
-    - Validates line-height and spacing consistency
-  - **Crawler Integration**: All Phase 3 checks integrated into crawler workflow
-  - **Architect Review**: Passed - robust parallel orchestration with graceful error handling
-
-- **2025-11-05 (Phase 2 Complete):**
-  - **Brand Consistency Automation**:
-    - Implemented BrandConsistencyService with AI-powered business name extraction
-    - Fuzzy matching algorithm detects typos, capitalization issues, and variants
-    - Uses SequenceMatcher with 70-99% similarity threshold
-    - Tokenizes text into n-grams (1 to max_words) for comprehensive detection
-    - Supports single-word and multi-word business names
-    - Severity scoring: <85% similarity = high, ≥85% = medium
-    - Successfully detects: "Acme" vs "Acne", "Acme Plumbing" vs "Acme Plubming", capitalization differences
-  - **Service Area Detection**: Regex-based location statement validation
-  - **Lead Magnet Validation**: Checks CTA buttons redirect to blog posts
-  - **Enhanced Google Tag Tracking**:
-    - Phone click tracking (onclick, data-event, classes)
-    - Email click tracking validation
-    - Form submission event tracking
-    - Call tracking service detection (CallRail, etc.)
-  - **Crawler Integration**: All Phase 2 checks run after crawl completes, batch-process stored page HTML
-  - **Architect Review**: Passed after fixing fuzzy matching logic (removed word-overlap filter)
-
-- **2025-11-05 (Phase 1 Infrastructure):**
-  - **Extended Database Schema** for advanced QA automation:
-    - Added `visual_assets` table for multi-viewport screenshot storage
-    - Added `form_tests` table for form submission test results  
-    - Added `tracking_events` table for Google Tag event validation
-    - Extended `audit_results` with viewport, media_type, ai_confidence fields
-  - **Created Playwright Orchestration Service**:
-    - Multi-viewport screenshot capture (desktop/tablet/mobile)
-    - Layout issue detection for responsive testing
-    - Form submission automation capabilities
-    - Google Tag event tracking validation
-  - **Built AI Utilities Service**:
-    - Generalized business context extraction (returns structured JSON)
-    - OpenAI Vision API integration for image quality analysis
-    - Business name consistency checker
-    - Typography/spacing consistency analyzer
-  - **Note**: Playwright browser automation requires deployment environment with full system dependencies
-
-- **2025-10-20:**
-  - **Added AI-Powered Alt Text Quality Analysis**:
-    - Integrated OpenAI (GPT-4o-mini) via Replit AI Integrations
-    - Extracts business context from homepage to understand industry/services
-    - Analyzes all images with alt text for quality issues
-    - Detects generic, filename-based, or mismatched alt text
-    - Provides SEO-optimized alt text recommendations tailored to business
-    - Successfully tested: analyzed 69 images, found 62 quality issues with actionable suggestions
-  
-- **2025-10-20 (Initial Setup):** 
-  - Initial project setup with Python 3.11 and Node.js 20
-  - Implemented public scanner (no login required)
-  - Added grouped, expandable issue lists to reduce repetition
-  - Enhanced image alt text checking (ignores Facebook/tracking pixels)
-  - Added 20+ automated QA checks across all categories
-  - Implemented CTA detection, form validation, and tracking script detection
-  - Added sitemap.xml and robots.txt validation
-  - Enhanced SEO checks (canonical tags, schema markup, URL structure)
-  - Fixed database schema to allow NULL owner_id for public scans
-
-## Future Enhancements (Next Phases)
-- **Phase 4 (Forms & Email Testing):**
-  - Form backend validation testing
-  - Form submission automation
-  - Email notification verification
-- **Phase 5 (Polish & Infrastructure):**
-  - APScheduler for recurring automated scans
-  - SendGrid email notifications for new issues
-  - Slack webhook integration for failed QA alerts
-  - LanguageTool API for advanced content analysis
-  - Comprehensive pytest test suite
+## External Dependencies
+- **AI Integration:** OpenAI (GPT-4o-mini) via Replit AI Integrations for intelligent alt text analysis and AI-powered image quality analysis.
+- **Database:** PostgreSQL.
+- **API Documentation:** Swagger UI (auto-generated by FastAPI).
+- **Performance Metrics:** Google PageSpeed Insights API.
+- **Browser Automation:** Playwright (utilizes system Chromium).
+- **PDF Generation:** reportlab.
+- **Accessibility Checker:** axe-core integration.
+- **Optional Email Notifications:** SendGrid.
+- **Optional External Services:** CallRail for call tracking detection.
