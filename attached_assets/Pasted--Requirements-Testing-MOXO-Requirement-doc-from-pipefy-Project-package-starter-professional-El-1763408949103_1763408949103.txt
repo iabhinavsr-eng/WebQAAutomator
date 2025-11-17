@@ -1,0 +1,86 @@
+	
+Requirements Testing	MOXO
+	Requirement doc from pipefy
+	Project package [starter/ professional/ Elite ]
+	Theme selected by client [if any]
+	
+SEO Details Testing	Alt tags - all images must have alt tags and relevant to the business 
+	Alt tags - avoid repeatition
+	URLs Testing
+	Meta title/ Meta description
+	Service areas line
+	There must be only 1 H1 title on each page
+	There must not be any H5/ H4 titles on any webpage
+	Check canonical tags on all pages
+	Check for G-tag codes for email ids, contact number and forms [mobile/desktop]
+	
+Content Testing	Content doc shared by content team
+	Content sanity check
+	Spell check
+	Check website content matches with the business
+	Check for valid CTAs on page and its redirection
+	Check if images are relevant to each section context
+	Check button/ CTA text on over all website - must be SEO-optimized
+	Check business name consistency across the website
+	
+Links Redirection	Check all buttons and links for redirection validation
+	Check Sitemap.xml (For unused pages should not display in the sitemap)
+	
+Resolutions	Check website display for mobile and desktop supported resolutions
+	> Desktop [reg, 1024, 1920, 2560]
+	> Mobile [375, 480, 667, 780]
+	Sticky header display
+	Header/ Footer display for desktop and mobile
+	Check flickering issues during page scroll
+	Consistency in spacing, font color and font size, animation must be maintained throughout the website
+	
+Figma Testing	Logo, Favicon and website branding
+	Promo images and banner images on all pages [no duplicate images on website]
+	Mobile and desktop banner image must be same for any given page
+	Home page mock design testing for custom lab projects
+	Check image quality - no image is blurry or cropped
+	Template validation - Website design must match selected template layout
+	Check overall website aesthetics
+	
+Lead Magnet Section	Check the Lead Magnet Button is redirected to the Blog Post  with Lead Magnet Form enabled
+	Download' word must be replaced with 'Read'
+	
+Backend Testing	Check Settings details [Email IDs, Contact number, Address]
+	BI - About bio and company bio comparison
+	Home page and other pages - 100% SEO score needs to be checked
+	GA Tracking code for revamp website
+	BI - Check for 100% BI for SEO section in backend
+	Check client admin details
+	
+Forms Testing	Check all website forms - validate client email id
+	Check form submissions and Thank you message display on page
+	Check email notifications [Thank You email and New Lead email]
+	DO NOT FORGET to revert the email id to clients
+	
+	
+Reviews page	Check review form submission
+	Check review email notification
+	Check if reviews are relevant to the business 
+	Check if reviews appear properly after submission
+	Do not forget to delete test reviews
+General Testing	
+	Check old website[if available] for below points
+	Social media
+	Valid email address/ Physical address/ Contact number/ working hours if any
+	Business GBL
+	GBL reviews if any then replace AI reviews on over all website
+Run Deadlink Checker	
+	Run deadlink checker before submission
+	
+ECOMMERCE PROJECTS [not mandatory]	
+	Ecom elements added on website [search bar, cart icon, login/register]
+	Search page
+	Collection page
+	Details page
+	Products testing [Image + Product details]
+	Cart page
+	Check out page
+	Thank you page
+	Notification emails testing [donot reply mail, order confirmation and dispatch mail]
+	Backend ecom details testing - Checkout payment, Tax and shipping [if any] and shipping area
+	Order placement
