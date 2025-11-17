@@ -253,24 +253,35 @@ class ReportService:
                         description = details.get('description', details.get('message', 'No description available'))
                         story.append(Paragraph(f"<b>Description:</b> {description}", error_detail_style))
                         
-                        # URLs affected
+                        # Page URL where error was found (clickable)
+                        page_url = error.get('page_url')
+                        if page_url:
+                            clickable_page = f'<link href="{page_url}" color="blue"><u>{page_url}</u></link>'
+                            story.append(Paragraph(f"<b>Found on page:</b> {clickable_page}", error_detail_style))
+                        
+                        # URLs affected (with clickable links)
                         urls = details.get('urls', [])
                         if urls:
                             if len(urls) > 10:
-                                url_text = f"<b>Affected URLs ({len(urls)} total):</b><br/>" + "<br/>".join(f"  • {url}" for url in urls[:10]) + f"<br/>  ... and {len(urls) - 10} more"
+                                url_links = "<br/>".join(f'  • <link href="{url}" color="blue"><u>{url}</u></link>' for url in urls[:10])
+                                url_text = f"<b>Affected URLs ({len(urls)} total):</b><br/>" + url_links + f"<br/>  ... and {len(urls) - 10} more"
                             else:
-                                url_text = f"<b>Affected URLs:</b><br/>" + "<br/>".join(f"  • {url}" for url in urls)
+                                url_links = "<br/>".join(f'  • <link href="{url}" color="blue"><u>{url}</u></link>' for url in urls)
+                                url_text = f"<b>Affected URLs:</b><br/>" + url_links
                             story.append(Paragraph(url_text, error_detail_style))
                         elif 'url' in details:
-                            story.append(Paragraph(f"<b>URL:</b> {details['url']}", error_detail_style))
+                            clickable_url = f'<link href="{details["url"]}" color="blue"><u>{details["url"]}</u></link>'
+                            story.append(Paragraph(f"<b>URL:</b> {clickable_url}", error_detail_style))
                         
-                        # Image URLs (for image-related errors)
+                        # Image URLs (for image-related errors) with clickable links
                         if 'image_urls' in details:
                             image_urls = details['image_urls']
                             if len(image_urls) > 10:
-                                img_text = f"<b>Images ({len(image_urls)} total):</b><br/>" + "<br/>".join(f"  • {url}" for url in image_urls[:10]) + f"<br/>  ... and {len(image_urls) - 10} more"
+                                img_links = "<br/>".join(f'  • <link href="{url}" color="blue"><u>{url}</u></link>' for url in image_urls[:10])
+                                img_text = f"<b>Images ({len(image_urls)} total):</b><br/>" + img_links + f"<br/>  ... and {len(image_urls) - 10} more"
                             else:
-                                img_text = f"<b>Images:</b><br/>" + "<br/>".join(f"  • {url}" for url in image_urls)
+                                img_links = "<br/>".join(f'  • <link href="{url}" color="blue"><u>{url}</u></link>' for url in image_urls)
+                                img_text = f"<b>Images:</b><br/>" + img_links
                             story.append(Paragraph(img_text, error_detail_style))
                         
                         # Count information
