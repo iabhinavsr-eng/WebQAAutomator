@@ -12,10 +12,9 @@ router = APIRouter(prefix="/reports", tags=["Reports"])
 @router.get("/{scan_id}")
 def download_report(
     scan_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    db: Session = Depends(get_db)
 ):
-    """Download PDF report for a scan"""
+    """Download PDF report for a scan (public access)"""
     scan = db.query(Scan).filter(Scan.id == scan_id).first()
     if not scan:
         raise HTTPException(
@@ -60,10 +59,9 @@ def download_report(
 @router.get("/errors/{scan_id}")
 def download_errors_report(
     scan_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    db: Session = Depends(get_db)
 ):
-    """Download comprehensive PDF report of all errors for a scan"""
+    """Download comprehensive PDF report of all errors for a scan (public access)"""
     scan = db.query(Scan).filter(Scan.id == scan_id).first()
     if not scan:
         raise HTTPException(
