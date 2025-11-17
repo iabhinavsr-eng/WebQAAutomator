@@ -1,4 +1,5 @@
 import re
+import string
 from typing import Dict, List, Optional
 from bs4 import BeautifulSoup
 from difflib import SequenceMatcher
@@ -70,6 +71,12 @@ class BrandConsistencyService:
         
         return issues
     
+    def _strip_punctuation(self, text: str) -> str:
+        """
+        Strip trailing and leading punctuation from text
+        """
+        return text.strip(string.punctuation + ' ')
+    
     def _find_name_variations(self, text: str) -> List[str]:
         """
         Find potential business name mentions in text - ONLY flag obvious typos/spelling errors
@@ -79,6 +86,9 @@ class BrandConsistencyService:
         
         name_lower = self.business_name.lower()
         name_words_count = len(self.business_name.split())
+        
+        # Strip punctuation from the business name for comparison
+        name_lower_clean = self._strip_punctuation(name_lower)
         
         # Tokenize text into potential phrases
         words = text.split()
@@ -91,29 +101,32 @@ class BrandConsistencyService:
                 phrase = ' '.join(words[i:i + name_words_count])
                 phrase_lower = phrase.lower().strip()
                 
-                # Skip exact matches (case-insensitive)
-                if phrase_lower == name_lower:
+                # Strip punctuation from the phrase for comparison
+                phrase_lower_clean = self._strip_punctuation(phrase_lower)
+                
+                # Skip exact matches (case-insensitive, punctuation-insensitive)
+                if phrase_lower_clean == name_lower_clean:
                     continue
                 
-                # Calculate similarity
-                similarity = SequenceMatcher(None, name_lower, phrase_lower).ratio()
+                # Calculate similarity WITHOUT punctuation
+                similarity = SequenceMatcher(None, name_lower_clean, phrase_lower_clean).ratio()
                 
                 # ONLY flag if:
                 # 1. Very high similarity (95-99%) - likely a typo
                 # 2. OR same length with one character difference - clear typo
-                # 3. NOT if it's just extra words bundled together
+                # 3. NOT if it's just punctuation differences
                 
                 is_likely_typo = (
                     # Very high similarity suggests typo (e.g., "Smth Law" vs "Smith Law")
                     (0.95 <= similarity < 1.0) or
                     # Same length, one char different (e.g., "Smith Low" vs "Smith Law")
-                    (abs(len(name_lower) - len(phrase_lower)) <= 1 and similarity >= 0.90)
+                    (abs(len(name_lower_clean) - len(phrase_lower_clean)) <= 1 and similarity >= 0.90)
                 )
                 
                 if is_likely_typo:
                     # Extra validation: make sure it's not just a different word that happens to be similar
                     # Check if the words are actually related (not completely different words)
-                    if self._is_related_phrase(name_lower, phrase_lower):
+                    if self._is_related_phrase(name_lower_clean, phrase_lower_clean):
                         potential_variations.append(phrase)
         
         # Remove duplicates and return
