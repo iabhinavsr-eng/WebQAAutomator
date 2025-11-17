@@ -72,56 +72,73 @@ class BrandConsistencyService:
     
     def _find_name_variations(self, text: str) -> List[str]:
         """
-        Find potential business name mentions in text using fuzzy matching
+        Find potential business name mentions in text - ONLY flag obvious typos/spelling errors
         """
         if not self.business_name:
             return []
         
         name_lower = self.business_name.lower()
-        name_length = len(name_lower)
-        name_words = set(name_lower.split())
-        
-        # Common words to exclude (verbs, prepositions, etc.)
-        common_words = {'the', 'and', 'or', 'but', 'for', 'with', 'about', 'as', 'by', 'to', 'in', 'on', 'at', 
-                       'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 
-                       'did', 'will', 'would', 'should', 'could', 'may', 'might', 'can', 'get', 'got', 'make',
-                       'take', 'go', 'come', 'see', 'know', 'think', 'find', 'give', 'use', 'tell', 'ask'}
+        name_words_count = len(self.business_name.split())
         
         # Tokenize text into potential phrases
         words = text.split()
         potential_variations = []
         
-        # Create n-grams for potential name matches
-        max_words = min(len(self.business_name.split()) + 2, 5)
-        
+        # Only look for phrases with the EXACT same word count as business name
+        # This prevents bundling extra words like "contact Smith Law"
         for i in range(len(words)):
-            for word_count in range(1, max_words + 1):
-                if i + word_count <= len(words):
-                    phrase = ' '.join(words[i:i + word_count])
-                    phrase_lower = phrase.lower()
-                    phrase_words = set(phrase_lower.split())
-                    
-                    # Skip very short or very long phrases
-                    if len(phrase) < 3 or len(phrase) > name_length * 2:
-                        continue
-                    
-                    # Skip if phrase contains only common words
-                    if phrase_words.issubset(common_words):
-                        continue
-                    
-                    # Require at least one word overlap with business name
-                    if not phrase_words.intersection(name_words):
-                        continue
-                    
-                    # Check similarity using SequenceMatcher (increased threshold to 85%)
-                    similarity = SequenceMatcher(None, name_lower, phrase_lower).ratio()
-                    
-                    # Only flag high similarity variations (85-99%)
-                    if 0.85 <= similarity < 1.0:
+            if i + name_words_count <= len(words):
+                phrase = ' '.join(words[i:i + name_words_count])
+                phrase_lower = phrase.lower().strip()
+                
+                # Skip exact matches (case-insensitive)
+                if phrase_lower == name_lower:
+                    continue
+                
+                # Calculate similarity
+                similarity = SequenceMatcher(None, name_lower, phrase_lower).ratio()
+                
+                # ONLY flag if:
+                # 1. Very high similarity (95-99%) - likely a typo
+                # 2. OR same length with one character difference - clear typo
+                # 3. NOT if it's just extra words bundled together
+                
+                is_likely_typo = (
+                    # Very high similarity suggests typo (e.g., "Smth Law" vs "Smith Law")
+                    (0.95 <= similarity < 1.0) or
+                    # Same length, one char different (e.g., "Smith Low" vs "Smith Law")
+                    (abs(len(name_lower) - len(phrase_lower)) <= 1 and similarity >= 0.90)
+                )
+                
+                if is_likely_typo:
+                    # Extra validation: make sure it's not just a different word that happens to be similar
+                    # Check if the words are actually related (not completely different words)
+                    if self._is_related_phrase(name_lower, phrase_lower):
                         potential_variations.append(phrase)
         
         # Remove duplicates and return
         return list(set(potential_variations))
+    
+    def _is_related_phrase(self, name: str, phrase: str) -> bool:
+        """
+        Check if phrase is related to the business name (not completely different words)
+        Returns True only if they share word stems or have character overlap
+        """
+        name_words = name.split()
+        phrase_words = phrase.split()
+        
+        # If word counts don't match, not related
+        if len(name_words) != len(phrase_words):
+            return False
+        
+        # Check each word pair
+        for name_word, phrase_word in zip(name_words, phrase_words):
+            # If words are too different, it's not a typo, just different words
+            word_similarity = SequenceMatcher(None, name_word, phrase_word).ratio()
+            if word_similarity < 0.75:
+                return False
+        
+        return True
     
     def _classify_issue(self, expected: str, found: str) -> str:
         """
