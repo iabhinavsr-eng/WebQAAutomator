@@ -44,5 +44,5 @@ localPort = 8000
 externalPort = 8000
 
 [deployment]
-deploymentTarget = "autoscale"
-run = ["bash", "start.sh"]
+run = ["sh", "-c", "bash start.sh"]
+deploymentTarget = "cloudrun"
