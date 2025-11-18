@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 
@@ -8,10 +8,25 @@ function PublicScanner() {
   const [results, setResults] = useState(null)
   const [scanId, setScanId] = useState(null)
   const [expandedIssues, setExpandedIssues] = useState(new Set())
+  const pollingIntervalRef = useRef(null)
+
+  // Cleanup polling interval when component unmounts
+  useEffect(() => {
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current)
+      }
+    }
+  }, [])
 
   const handleScan = async (e) => {
     e.preventDefault()
     if (!url) return
+
+    // Clear any existing polling interval before starting a new scan
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current)
+    }
 
     setScanning(true)
     setResults(null)
@@ -33,11 +48,12 @@ function PublicScanner() {
     const maxAttempts = 180  // 9 minutes total (180 * 3 seconds)
     let attempts = 0
 
-    const interval = setInterval(async () => {
+    pollingIntervalRef.current = setInterval(async () => {
       attempts++
       
       if (attempts > maxAttempts) {
-        clearInterval(interval)
+        clearInterval(pollingIntervalRef.current)
+        pollingIntervalRef.current = null
         setScanning(false)
         toast.error('Scan is taking longer than expected. The site may be too large or complex.')
         return
@@ -46,7 +62,8 @@ function PublicScanner() {
       try {
         const response = await axios.get(`/api/public/results/${id}`)
         if (response.data.overall_score > 0 || response.data.pages_scanned > 0) {
-          clearInterval(interval)
+          clearInterval(pollingIntervalRef.current)
+          pollingIntervalRef.current = null
           setResults(response.data)
           setScanning(false)
           toast.success('Scan completed!')

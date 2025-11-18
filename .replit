@@ -43,6 +43,10 @@ externalPort = 3000
 localPort = 8000
 externalPort = 8000
 
+[[ports]]
+localPort = 36537
+externalPort = 3001
+
 [deployment]
 run = ["sh", "-c", "bash start.sh"]
 deploymentTarget = "cloudrun"
