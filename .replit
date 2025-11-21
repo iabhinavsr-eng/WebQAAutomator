@@ -44,9 +44,10 @@ localPort = 8000
 externalPort = 8000
 
 [[ports]]
-localPort = 36537
+localPort = 45017
 externalPort = 3001
 
 [deployment]
-run = ["sh", "-c", "bash start.sh"]
-deploymentTarget = "cloudrun"
+run = ["bash", "-c", "cd backend && python -m uvicorn main:app --host 0.0.0.0 --port 5000"]
+deploymentTarget = "autoscale"
+build = ["bash", "-c", "cd frontend && npm install && npm run build"]
