@@ -36,6 +36,11 @@ frontend_dist_path = Path(__file__).parent.parent / "frontend" / "dist"
 if frontend_dist_path.exists():
     app.mount("/assets", StaticFiles(directory=str(frontend_dist_path / "assets")), name="assets")
     
+    @app.get("/")
+    async def serve_root():
+        """Root path - serves index.html for browser, returns 200 for health checks"""
+        return FileResponse(frontend_dist_path / "index.html")
+    
     @app.get("/{full_path:path}")
     async def serve_frontend(full_path: str):
         # Serve index.html for all non-API routes (SPA fallback)
@@ -48,4 +53,8 @@ if frontend_dist_path.exists():
 
 @app.on_event("startup")
 async def startup_event():
-    init_db()
+    try:
+        init_db()
+    except Exception as e:
+        import logging
+        logging.warning(f"Database initialization warning: {e}")
