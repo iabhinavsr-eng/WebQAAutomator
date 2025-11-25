@@ -1,0 +1,11 @@
+{
+  "name": "webqa-automator",
+  "version": "1.0.0",
+  "description": "WebQA Automator - Full-stack QA automation platform",
+  "scripts": {
+    "install": "cd frontend && npm install",
+    "build": "cd frontend && npm run build",
+    "dev": "bash start.sh"
+  },
+  "private": true
+}
