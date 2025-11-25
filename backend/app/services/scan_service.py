@@ -1,11 +1,17 @@
 import asyncio
+import time
 from datetime import datetime
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
+from sqlalchemy import text
 from ..core.database import SessionLocal
 from ..models.site import Site, Scan, AuditResult, SiteStatus
 from .crawler_service import CrawlerService
 from .accessibility_service import AccessibilityService
 from .performance_service import PerformanceService
+import logging
+
+logger = logging.getLogger(__name__)
 
 def calculate_grade(score: float) -> str:
     """Convert numeric score to letter grade"""
@@ -20,13 +26,36 @@ def calculate_grade(score: float) -> str:
     else:
         return "F"
 
+def get_db_with_retry(max_retries=5, delay=2):
+    """Get database session with retry logic for Neon cold starts"""
+    for attempt in range(max_retries):
+        try:
+            db = SessionLocal()
+            db.execute(text("SELECT 1"))
+            return db
+        except OperationalError as e:
+            if attempt < max_retries - 1:
+                logger.warning(f"Database connection attempt {attempt + 1} failed, retrying in {delay}s...")
+                time.sleep(delay)
+                delay *= 1.5
+            else:
+                raise e
+    return None
+
 def run_full_scan(site_id: int, max_pages: int = 400):
     """Run complete scan for a site (runs in background)"""
-    db = SessionLocal()
+    site = None
+    db = None
     
     try:
+        db = get_db_with_retry()
+        if not db:
+            logger.error(f"Could not connect to database for scan {site_id}")
+            return
+        
         site = db.query(Site).filter(Site.id == site_id).first()
         if not site:
+            logger.error(f"Site {site_id} not found")
             return
         
         scan = Scan(site_id=site_id)
@@ -92,10 +121,16 @@ def run_full_scan(site_id: int, max_pages: int = 400):
             site.status = SiteStatus.PENDING_FIX
         
         db.commit()
+        logger.info(f"Scan completed for site {site_id}: score={scan.overall_score}, pages={scan.pages_scanned}")
         
     except Exception as e:
-        print(f"Error during scan: {e}")
-        site.status = SiteStatus.FAILED
-        db.commit()
+        logger.error(f"Error during scan {site_id}: {e}")
+        if site and db:
+            try:
+                site.status = SiteStatus.FAILED
+                db.commit()
+            except Exception:
+                pass
     finally:
-        db.close()
+        if db:
+            db.close()
