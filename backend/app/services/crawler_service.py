@@ -611,7 +611,7 @@ class CrawlerService:
             return
         
         try:
-            from backend.app.services.visual_testing_service import VisualTestingService
+            from app.services.visual_testing_service import VisualTestingService
             
             print(f"Running Phase 3 visual tests on sample pages...")
             
@@ -694,7 +694,7 @@ class CrawlerService:
             return
         
         try:
-            from backend.app.services.form_testing_service import FormTestingService
+            from app.services.form_testing_service import FormTestingService
             
             print(f"Running Phase 4 form tests on sample pages...")
             
@@ -777,12 +777,12 @@ class CrawlerService:
             return
         
         try:
-            from backend.app.services.enhanced_content_service import EnhancedContentService
-            from backend.app.services.enhanced_visual_service import EnhancedVisualService
-            from backend.app.services.design_branding_service import DesignBrandingService
-            from backend.app.services.advanced_features_service import AdvancedFeaturesService
-            from backend.app.services.playwright_service import PlaywrightService
-            from backend.app.services.visual_regression_service import VisualRegressionService
+            from app.services.enhanced_content_service import EnhancedContentService
+            from app.services.enhanced_visual_service import EnhancedVisualService
+            from app.services.design_branding_service import DesignBrandingService
+            from app.services.advanced_features_service import AdvancedFeaturesService
+            from app.services.playwright_service import PlaywrightService
+            from app.services.visual_regression import VisualRegressionService
             
             print(f"Running Phase 5 enhanced checks...")
             

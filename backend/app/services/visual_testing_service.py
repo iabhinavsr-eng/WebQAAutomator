@@ -5,9 +5,9 @@ from pathlib import Path
 import json
 from collections import Counter
 
-from backend.app.services.playwright_service import PlaywrightService, ViewportConfig
-from backend.app.services.ai_utils import AIUtilsService
-from backend.app.services.visual_regression import VisualRegressionService
+from app.services.playwright_service import PlaywrightService, ViewportConfig
+from app.services.ai_utils import AIUtilsService
+from app.services.visual_regression import VisualRegressionService
 
 logger = logging.getLogger(__name__)
 

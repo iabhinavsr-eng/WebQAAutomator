@@ -4,7 +4,7 @@ import re
 from typing import Dict, List, Optional
 from bs4 import BeautifulSoup
 
-from backend.app.services.playwright_service import PlaywrightService
+from app.services.playwright_service import PlaywrightService
 
 logger = logging.getLogger(__name__)
 
