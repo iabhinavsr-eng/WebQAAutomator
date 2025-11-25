@@ -10,7 +10,6 @@ function PublicScanner() {
   const [expandedIssues, setExpandedIssues] = useState(new Set())
   const pollingIntervalRef = useRef(null)
 
-  // Cleanup polling interval when component unmounts
   useEffect(() => {
     return () => {
       if (pollingIntervalRef.current) {
@@ -23,7 +22,6 @@ function PublicScanner() {
     e.preventDefault()
     if (!url) return
 
-    // Clear any existing polling interval before starting a new scan
     if (pollingIntervalRef.current) {
       clearInterval(pollingIntervalRef.current)
     }
@@ -36,7 +34,6 @@ function PublicScanner() {
       toast.success('Scan started! Results will appear below in a few moments.')
       setScanId(response.data.scan_id)
       
-      // Poll for results
       pollForResults(response.data.scan_id)
     } catch (error) {
       toast.error('Failed to start scan. Please check the URL and try again.')
@@ -45,7 +42,7 @@ function PublicScanner() {
   }
 
   const pollForResults = async (id) => {
-    const maxAttempts = 180  // 9 minutes total (180 * 3 seconds)
+    const maxAttempts = 180
     let attempts = 0
 
     pollingIntervalRef.current = setInterval(async () => {
@@ -69,7 +66,6 @@ function PublicScanner() {
           toast.success('Scan completed!')
         }
       } catch (error) {
-        // Keep polling
       }
     }, 3000)
   }
@@ -121,7 +117,6 @@ function PublicScanner() {
     }
   }
 
-  // Group issues by check_name + category
   const groupedIssues = useMemo(() => {
     if (!results?.audit_results) return []
     

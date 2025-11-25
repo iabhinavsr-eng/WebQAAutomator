@@ -43,7 +43,11 @@ externalPort = 3000
 localPort = 8000
 externalPort = 8000
 
+[[ports]]
+localPort = 36883
+externalPort = 3001
+
 [deployment]
 run = ["bash", "-c", "cd /home/runner/workspace/backend && python -m uvicorn main:app --host 0.0.0.0 --port 5000"]
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
 build = ["npm", "run", "build"]

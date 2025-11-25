@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from ..core.database import get_db
-from ..models.site import Site, Scan
+from ..models.site import Site, Scan, SiteStatus
 from .schemas import ScanRequest, ScanResponse
 from ..services.scan_service import run_full_scan
-from fastapi import BackgroundTasks
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/public", tags=["Public"])
 
@@ -14,21 +16,22 @@ def public_scan(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
-    """Public endpoint to scan a website without authentication"""
-    # Create a site entry without owner (for public scans)
+    """Public endpoint to scan a website without authentication.
+    
+    Uses background tasks for long-running scans. Requires VM deployment
+    (not Autoscale) to ensure background tasks complete.
+    """
     site = Site(
         url=scan_request.url,
-        owner_id=None  # Public scan has no owner
+        owner_id=None
     )
     db.add(site)
     db.commit()
     db.refresh(site)
     
-    from ..models.site import SiteStatus
     site.status = SiteStatus.SCANNING
     db.commit()
     
-    # Start the scan in background
     background_tasks.add_task(run_full_scan, site.id, scan_request.max_pages or 100)
     
     return {
@@ -47,11 +50,9 @@ def get_public_results(
     if not site:
         raise HTTPException(status_code=404, detail="Scan not found")
     
-    # Get the latest scan for this site
     scans = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).all()
     
     if not scans or len(scans) == 0:
-        # Return empty scan if not ready yet
         return ScanResponse(
             id=0,
             site_id=site_id,
