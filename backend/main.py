@@ -28,20 +28,45 @@ app.include_router(sites.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
 app.include_router(visual_diff.router, prefix="/api")
 
-_cached_index_html: str = None
+_cached_index_html: str = ""
 _db_initialized: bool = False
 
-FRONTEND_DIST_PATH = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+logging.basicConfig(level=logging.INFO)
+
+def find_frontend_dist() -> Path:
+    """Find the frontend dist directory by checking multiple possible locations"""
+    possible_paths = [
+        Path(__file__).resolve().parent.parent / "frontend" / "dist",
+        Path("/home/runner/workspace/frontend/dist"),
+        Path("/home/runner/frontend/dist"),
+        Path.cwd().parent / "frontend" / "dist",
+        Path.cwd() / "frontend" / "dist",
+        Path.cwd() / ".." / "frontend" / "dist",
+    ]
+    
+    for path in possible_paths:
+        resolved = path.resolve()
+        logging.info(f"Checking for frontend at: {resolved}")
+        if resolved.exists() and (resolved / "index.html").exists():
+            logging.info(f"Found frontend at: {resolved}")
+            return resolved
+    
+    logging.warning("Frontend dist not found in any expected location")
+    logging.info(f"Current working directory: {Path.cwd()}")
+    logging.info(f"__file__ location: {Path(__file__).resolve()}")
+    return Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+FRONTEND_DIST_PATH = find_frontend_dist()
 
 def get_cached_index_html() -> str:
     """Get cached index.html content"""
     global _cached_index_html
-    if _cached_index_html is None:
+    if not _cached_index_html:
         index_path = FRONTEND_DIST_PATH / "index.html"
-        logging.info(f"Looking for index.html at: {index_path}")
+        logging.info(f"Loading index.html from: {index_path}")
         if index_path.exists():
             _cached_index_html = index_path.read_text()
-            logging.info("Found and cached index.html")
+            logging.info(f"Loaded index.html ({len(_cached_index_html)} bytes)")
         else:
             logging.warning(f"Frontend not found at {FRONTEND_DIST_PATH}")
             _cached_index_html = "<html><body><h1>WebQA Automator</h1><p>Frontend not built. Please run 'npm run build' first.</p></body></html>"
