@@ -42,10 +42,10 @@ function PublicScanner() {
   }
 
   const pollForResults = async (id) => {
-    const maxAttempts = 180
+    const maxAttempts = 300
     let attempts = 0
 
-    pollingIntervalRef.current = setInterval(async () => {
+    const checkResults = async () => {
       attempts++
       
       if (attempts > maxAttempts) {
@@ -67,7 +67,11 @@ function PublicScanner() {
         }
       } catch (error) {
       }
-    }, 3000)
+    }
+
+    checkResults()
+
+    pollingIntervalRef.current = setInterval(checkResults, 2000)
   }
 
   const getGradeColor = (score) => {
