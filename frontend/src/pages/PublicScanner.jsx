@@ -30,48 +30,11 @@ function PublicScanner() {
     setResults(null)
     
     try {
-      toast.success('Scan started! This may take 2-5 minutes...')
+      const response = await axios.post('/api/public/scan', { url })
+      toast.success('Scan started! Results will appear below in a few moments.')
+      setScanId(response.data.scan_id)
       
-      const response = await fetch('/api/public/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url })
-      })
-      
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let scanId = null
-      
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        
-        const text = decoder.decode(value)
-        const lines = text.trim().split('\n')
-        
-        for (const line of lines) {
-          if (!line) continue
-          try {
-            const data = JSON.parse(line)
-            if (data.scan_id) {
-              scanId = data.scan_id
-              setScanId(scanId)
-            }
-            if (data.status === 'completed') {
-              const resultsResponse = await axios.get(`/api/public/results/${scanId}`)
-              setResults(resultsResponse.data)
-              setScanning(false)
-              toast.success('Scan completed!')
-              return
-            }
-            if (data.status === 'error') {
-              toast.error(`Scan failed: ${data.error}`)
-              setScanning(false)
-              return
-            }
-          } catch (e) {}
-        }
-      }
+      pollForResults(response.data.scan_id)
     } catch (error) {
       toast.error('Failed to start scan. Please check the URL and try again.')
       setScanning(false)
