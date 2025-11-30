@@ -54,6 +54,7 @@ class AuditResultResponse(BaseModel):
     severity: Severity
     page_url: Optional[str]
     details: Optional[str]
+    image_src: Optional[str] = None
     timestamp: datetime
     
     class Config:

@@ -86,6 +86,7 @@ class AuditResult(Base):
     viewport = Column(String, nullable=True)
     media_type = Column(String, nullable=True)
     ai_confidence = Column(Float, nullable=True)
+    image_src = Column(String, nullable=True)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
     
     scan = relationship("Scan", back_populates="audit_results")

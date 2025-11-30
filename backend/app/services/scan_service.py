@@ -76,7 +76,8 @@ def run_full_scan(site_id: int, max_pages: int = 400):
                 status=result['status'],
                 severity=result['severity'],
                 page_url=result.get('page_url'),
-                details=result.get('details')
+                details=result.get('details'),
+                image_src=result.get('image_src')
             )
             db.add(audit_result)
         
