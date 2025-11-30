@@ -139,7 +139,8 @@ function PublicScanner() {
       }
       groups[key].pages.push({
         url: issue.page_url,
-        details: issue.details
+        details: issue.details,
+        image_src: issue.image_src || null
       })
     })
     
@@ -314,22 +315,43 @@ function PublicScanner() {
                                 <div className="space-y-2 max-h-96 overflow-y-auto">
                                   {issue.pages.map((page, idx) => (
                                     <div key={idx} className="bg-white p-3 rounded border border-gray-200">
-                                      {page.url ? (
-                                        <a 
-                                          href={page.url} 
-                                          target="_blank" 
-                                          rel="noopener noreferrer"
-                                          className="text-blue-600 hover:text-blue-800 underline break-all text-sm font-medium"
-                                          onClick={(e) => e.stopPropagation()}
-                                        >
-                                          {page.url}
-                                        </a>
-                                      ) : (
-                                        <span className="text-gray-400 text-sm">All pages</span>
-                                      )}
-                                      {page.details && (
-                                        <div className="text-xs text-gray-600 mt-1">{page.details}</div>
-                                      )}
+                                      <div className="flex gap-4">
+                                        {page.image_src && (
+                                          <div className="flex-shrink-0">
+                                            <a href={page.image_src} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                                              <img 
+                                                src={page.image_src} 
+                                                alt="Issue reference" 
+                                                className="w-24 h-24 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
+                                                onError={(e) => { e.target.style.display = 'none' }}
+                                              />
+                                            </a>
+                                          </div>
+                                        )}
+                                        <div className="flex-1 min-w-0">
+                                          {page.url ? (
+                                            <a 
+                                              href={page.url} 
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="text-blue-600 hover:text-blue-800 underline break-all text-sm font-medium"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              {page.url}
+                                            </a>
+                                          ) : (
+                                            <span className="text-gray-400 text-sm">All pages</span>
+                                          )}
+                                          {page.details && (
+                                            <div className="text-xs text-gray-600 mt-1">{page.details}</div>
+                                          )}
+                                          {page.image_src && (
+                                            <div className="text-xs text-gray-500 mt-1 truncate">
+                                              Image: <a href={page.image_src} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline" onClick={(e) => e.stopPropagation()}>{page.image_src}</a>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
                                     </div>
                                   ))}
                                 </div>

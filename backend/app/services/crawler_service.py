@@ -852,7 +852,8 @@ class CrawlerService:
                     'status': CheckStatus.WARNING,
                     'severity': Severity.LOW,
                     'page_url': issue['page_url'],
-                    'details': issue['details']
+                    'details': issue['details'],
+                    'image_src': issue.get('image_src', '')
                 })
             
             print(f"Phase 5 enhanced checks complete")
