@@ -10,15 +10,15 @@ logger = logging.getLogger(__name__)
 
 class AIUtilsService:
     def __init__(self):
-        base_url = os.getenv('AI_INTEGRATIONS_OPENAI_BASE_URL')
-        api_key = os.getenv('AI_INTEGRATIONS_OPENAI_API_KEY')
+        self.openai_base_url = os.getenv('AI_INTEGRATIONS_OPENAI_BASE_URL')
+        self.openai_api_key = os.getenv('AI_INTEGRATIONS_OPENAI_API_KEY')
         
-        if not base_url or not api_key:
+        if not self.openai_base_url or not self.openai_api_key:
             raise ValueError("OpenAI credentials not found. Ensure Replit AI Integrations is set up.")
         
         self.client = OpenAI(
-            base_url=base_url,
-            api_key=api_key
+            base_url=self.openai_base_url,
+            api_key=self.openai_api_key
         )
         self.business_context_cache = {}
     
