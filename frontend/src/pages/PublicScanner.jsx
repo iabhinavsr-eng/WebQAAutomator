@@ -58,7 +58,12 @@ function PublicScanner() {
 
       try {
         const response = await axios.get(`/api/public/results/${id}`)
-        if (response.data.overall_score > 0 || response.data.pages_scanned > 0) {
+        if (response.data.overall_score === -1) {
+          clearInterval(pollingIntervalRef.current)
+          pollingIntervalRef.current = null
+          setScanning(false)
+          toast.error('Scan failed. Please try again or contact support.')
+        } else if (response.data.overall_score > 0 || response.data.pages_scanned > 0) {
           clearInterval(pollingIntervalRef.current)
           pollingIntervalRef.current = null
           setResults(response.data)

@@ -125,13 +125,26 @@ def run_full_scan(site_id: int, max_pages: int = 400):
         logger.info(f"Scan completed for site {site_id}: score={scan.overall_score}, pages={scan.pages_scanned}")
         
     except Exception as e:
-        logger.error(f"Error during scan {site_id}: {e}")
-        if site and db:
-            try:
-                site.status = SiteStatus.FAILED
-                db.commit()
-            except Exception:
-                pass
+        logger.error(f"Error during scan {site_id}: {e}", exc_info=True)
+        try:
+            if db is None:
+                db = get_db_with_retry()
+            if db:
+                site = db.query(Site).filter(Site.id == site_id).first()
+                if site:
+                    site.status = SiteStatus.FAILED
+                    error_scan = Scan(
+                        site_id=site_id,
+                        overall_score=-1,
+                        grade="F",
+                        pages_scanned=0,
+                        issues_found=0
+                    )
+                    db.add(error_scan)
+                    db.commit()
+                    logger.info(f"Marked scan {site_id} as failed due to: {e}")
+        except Exception as inner_e:
+            logger.error(f"Failed to mark scan as failed: {inner_e}")
     finally:
         if db:
             db.close()
