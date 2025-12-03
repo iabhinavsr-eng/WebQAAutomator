@@ -77,8 +77,8 @@ def scan_site(
     
     result = submit_scan(site.id, scan_request.max_pages or 400)
     
-    if result["status"] == "rejected":
-        site.status = SiteStatus.PENDING_FIX
+    if result["status"] in ["rejected", "error"]:
+        site.status = SiteStatus.FAILED
         db.commit()
         raise HTTPException(status_code=503, detail=result["message"])
     

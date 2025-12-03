@@ -60,7 +60,17 @@ def submit_scan(site_id: int, max_pages: int = 400) -> dict:
                 _active_scans -= 1
                 logger.info(f"Scan finished for site {site_id} (active scans: {_active_scans})")
     
-    scan_executor.submit(wrapped_scan)
+    try:
+        scan_executor.submit(wrapped_scan)
+    except Exception as e:
+        with _scans_lock:
+            _active_scans -= 1
+        logger.error(f"Failed to submit scan for site {site_id}: {e}")
+        return {
+            "status": "error",
+            "message": "Failed to start scan. Please try again.",
+            "queue_size": _active_scans
+        }
     
     return {
         "status": "started",
