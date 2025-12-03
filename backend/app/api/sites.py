@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
 from ..core.database import get_db
@@ -6,7 +6,7 @@ from ..models.user import User
 from ..models.site import Site, Scan
 from .schemas import SiteCreate, SiteResponse, ScanRequest, ScanResponse, ScanStatus
 from .deps import get_current_user
-from ..services.scan_service import run_full_scan
+from ..services.scan_service import submit_scan
 
 router = APIRouter(prefix="/sites", tags=["Sites"])
 
@@ -56,7 +56,6 @@ def get_site(
 @router.post("/scan", response_model=ScanStatus)
 def scan_site(
     scan_request: ScanRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -76,7 +75,12 @@ def scan_site(
     site.status = SiteStatus.SCANNING
     db.commit()
     
-    background_tasks.add_task(run_full_scan, site.id, scan_request.max_pages or 400)
+    result = submit_scan(site.id, scan_request.max_pages or 400)
+    
+    if result["status"] == "rejected":
+        site.status = SiteStatus.PENDING_FIX
+        db.commit()
+        raise HTTPException(status_code=503, detail=result["message"])
     
     return {
         "status": "started",

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..core.database import get_db
 from ..models.site import Site, Scan, SiteStatus
 from .schemas import ScanRequest, ScanResponse
-from ..services.scan_service import run_full_scan
+from ..services.scan_service import submit_scan, get_queue_status
 import logging
 
 logger = logging.getLogger(__name__)
@@ -13,13 +13,11 @@ router = APIRouter(prefix="/public", tags=["Public"])
 @router.post("/scan")
 def public_scan(
     scan_request: ScanRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """Public endpoint to scan a website without authentication.
     
-    Uses background tasks for long-running scans. Requires Reserved VM deployment
-    to ensure background tasks complete.
+    Uses ThreadPoolExecutor for non-blocking concurrent scans.
     """
     site = Site(
         url=scan_request.url,
@@ -32,13 +30,23 @@ def public_scan(
     site.status = SiteStatus.SCANNING
     db.commit()
     
-    background_tasks.add_task(run_full_scan, site.id, scan_request.max_pages or 100)
+    result = submit_scan(site.id, scan_request.max_pages or 100)
+    
+    if result["status"] == "rejected":
+        site.status = SiteStatus.PENDING_FIX
+        db.commit()
+        raise HTTPException(status_code=503, detail=result["message"])
     
     return {
         "status": "started",
         "message": f"Scan initiated for {scan_request.url}",
         "scan_id": site.id
     }
+
+@router.get("/queue-status")
+def queue_status():
+    """Get current scan queue status"""
+    return get_queue_status()
 
 @router.get("/results/{site_id}", response_model=ScanResponse)
 def get_public_results(

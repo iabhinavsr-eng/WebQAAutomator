@@ -1,6 +1,7 @@
 import asyncio
 import time
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import OperationalError
 from sqlalchemy import text
@@ -12,6 +13,60 @@ from .performance_service import PerformanceService
 import logging
 
 logger = logging.getLogger(__name__)
+
+scan_executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix="scan_worker")
+
+MAX_QUEUE_SIZE = 10
+_active_scans = 0
+_scans_lock = __import__('threading').Lock()
+
+def get_queue_status():
+    """Get current scan queue status"""
+    with _scans_lock:
+        return {
+            "active_scans": _active_scans,
+            "max_concurrent": 3,
+            "queue_available": _active_scans < MAX_QUEUE_SIZE
+        }
+
+def submit_scan(site_id: int, max_pages: int = 400) -> dict:
+    """Submit a scan to the thread pool executor.
+    
+    Returns dict with status and message.
+    """
+    global _active_scans
+    
+    with _scans_lock:
+        if _active_scans >= MAX_QUEUE_SIZE:
+            logger.warning(f"Scan queue full ({_active_scans} active), rejecting scan for site {site_id}")
+            return {
+                "status": "rejected",
+                "message": "Server is busy. Please try again in a few minutes.",
+                "queue_size": _active_scans
+            }
+        _active_scans += 1
+        logger.info(f"Submitting scan for site {site_id} (active scans: {_active_scans})")
+    
+    def wrapped_scan():
+        global _active_scans
+        start_time = time.time()
+        try:
+            logger.info(f"Starting scan for site {site_id}")
+            run_full_scan(site_id, max_pages)
+            duration = time.time() - start_time
+            logger.info(f"Completed scan for site {site_id} in {duration:.1f}s")
+        finally:
+            with _scans_lock:
+                _active_scans -= 1
+                logger.info(f"Scan finished for site {site_id} (active scans: {_active_scans})")
+    
+    scan_executor.submit(wrapped_scan)
+    
+    return {
+        "status": "started",
+        "message": "Scan submitted successfully",
+        "queue_size": _active_scans
+    }
 
 def calculate_grade(score: float) -> str:
     """Convert numeric score to letter grade"""
