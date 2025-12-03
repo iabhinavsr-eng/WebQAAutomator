@@ -44,7 +44,7 @@ localPort = 8000
 externalPort = 8000
 
 [[ports]]
-localPort = 40941
+localPort = 38733
 externalPort = 3001
 
 [deployment]
