@@ -1,0 +1,236 @@
+I need to build a full-stack web application that performs automated QA testing for websites based on a predefined QA checklist. The user will enter a website URL, and the system should crawl the entire website, collect all pages, and audit them against a long list of QA rules. The output should be a structured QA report showing PASS/FAIL for each checklist item, including details on where issues were found. Build this in a modular, scalable way. Below are the full requirements.”
+
+APP REQUIREMENTS
+1. INPUT
+
+A single field where the user enters a website URL.
+
+Option to limit crawl depth or number of pages (default: 200 pages).
+
+2. WEBSITE CRAWLING ENGINE
+
+Create a fast, lightweight crawler that:
+
+Discovers all internal links
+
+Collects HTML of each page
+
+Stores metadata (URL, title, status code, content)
+
+Prevents infinite loops
+
+Ignores external domains
+
+Runs asynchronously for speed
+
+Recommended libraries:
+
+Python: aiohttp, beautifulsoup4, requests, lxml
+
+JavaScript: Puppeteer, Cheerio, axios, Playwright
+
+3. QA CHECKLIST ENGINE
+
+Implement rule-based checks for the entire website.
+For every page scanned, evaluate the following categories:
+
+Content Testing
+
+Spell check
+
+Business name consistency
+
+CTA presence + redirection
+
+Image relevance
+
+CTA/button text SEO
+
+Links Testing
+
+Validate all buttons + links
+
+Detect broken links
+
+Sitemap.xml check
+
+Logo & Branding
+
+Verify favicon exists
+
+Verify logo loads cleanly
+
+Images Testing
+
+Image relevance
+
+No blurry images
+
+Desktop/mobile banner consistency
+
+Lead Magnet Section
+
+Correct redirections
+
+Resolutions Testing
+
+Simulate device widths (e.g., 375, 480, 667, 780, 1024, 1920, 2560)
+
+Capture differences or layout issues
+
+Spacing & Font Consistency
+
+Compare computed CSS styles across pages
+
+Workspace Testing
+
+Extract header/footer for:
+– Business name
+– Client email
+– Phone number
+– Address
+
+Forms Testing
+
+Identify forms
+
+Validate submission flow (dry-run simulation)
+
+Check success message
+
+Check notification email tags
+
+Deadlink Checker
+
+Find 404/redirect loops
+
+Google Tag Testing
+
+Check GTM/GA script presence
+
+Check phone/email/event tracking tags
+
+SEO Testing
+
+ALT tags
+
+URL format
+
+Meta titles/descriptions
+
+H1/H5 rules
+
+Canonical tags
+
+Figma Comparison (future version)
+
+Placeholder function; allow manual template upload later
+
+Review Page Testing
+
+Detect review submission form
+
+Check alerts & success messages
+
+Backend Testing
+
+Extract settings page (if accessible)
+
+Verify GA code present
+
+Verify admin details present
+
+General Testing
+
+Check old vs new website matching
+
+Social media links
+
+GMB
+
+4. REPORTING SYSTEM
+
+Generate a downloadable report:
+
+Structure:
+Website QA Report
+URL: https://example.com
+Total Pages Scanned: 72
+Generated: [timestamp]
+
+--------------------------------------------------
+CATEGORY: Content Testing
+- Spell Check: PASS/FAIL (list pages with errors)
+- Business Name Consistency: PASS/FAIL (details)
+- CTAs Correct: PASS/FAIL (details)
+--------------------------------------------------
+CATEGORY: Links
+- Broken Links: 14 FAIL (list: URL → broken link)
+--------------------------------------------------
+CATEGORY: Images
+- Missing ALT tags: 37 FAIL
+- Blurry Images Detected: 3 FAIL
+--------------------------------------------------
+... and so on for all checklist items
+
+Output Formats
+
+On-screen dashboard
+
+Downloadable PDF
+
+Downloadable JSON
+
+5. UI REQUIREMENTS
+
+Simple web UI:
+
+One input box (URL)
+
+One “Run QA Scan” button
+
+A progress bar (“Crawling… Testing… Generating report…”)
+
+Final result displayed as collapsible sections
+
+Button to download PDF/JSON
+
+6. PERFORMANCE REQUIREMENTS
+
+Crawl must complete in under 30–60 seconds for <100 pages
+
+Parallel requests
+
+Cache repeated resources
+
+Clean error handling
+
+7. STACK SUGGESTION
+
+If using Python:
+
+FastAPI backend
+
+React/Vue frontend
+
+Async crawler (aiohttp)
+
+If using JS/TS:
+
+Node.js with Playwright + Express
+
+React frontend
+
+8. DELIVERABLES
+
+Replit should generate:
+
+Full backend crawler + QA engine
+
+Dashboard UI
+
+PDF/JSON report generator
+
+Deployment config
+
+Instructions to run locally
