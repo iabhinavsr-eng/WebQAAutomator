@@ -165,33 +165,64 @@ function PublicScanner() {
     }
   }
 
-  const groupedIssues = useMemo(() => {
+  const issuesByPage = useMemo(() => {
     if (!results?.audit_results) return []
     
-    const groups = {}
+    const pages = {}
     results.audit_results.forEach(issue => {
-      const key = `${issue.category}-${issue.check_name}`
-      if (!groups[key]) {
-        groups[key] = {
-          key,
-          category: issue.category,
-          check_name: issue.check_name,
-          status: issue.status,
-          severity: issue.severity,
-          pages: []
+      const pageUrl = issue.page_url || 'Site-Wide Issues'
+      if (!pages[pageUrl]) {
+        pages[pageUrl] = {
+          url: pageUrl,
+          issues: [],
+          errorCount: 0,
+          warningCount: 0
         }
       }
-      groups[key].pages.push({
-        url: issue.page_url,
+      pages[pageUrl].issues.push({
+        category: issue.category,
+        check_name: issue.check_name,
+        status: issue.status,
+        severity: issue.severity,
         details: issue.details,
         image_src: issue.image_src || null
       })
+      if (issue.status === 'fail') {
+        pages[pageUrl].errorCount++
+      } else if (issue.status === 'warning') {
+        pages[pageUrl].warningCount++
+      }
     })
     
-    return Object.values(groups).sort((a, b) => {
-      const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
-      return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
-    })
+    const getPageName = (url) => {
+      if (url === 'Site-Wide Issues') return url
+      try {
+        const parsed = new URL(url)
+        const path = parsed.pathname
+        if (path === '/' || path === '') return 'Home'
+        const segments = path.split('/').filter(Boolean)
+        return segments[segments.length - 1].replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+      } catch {
+        return url
+      }
+    }
+    
+    return Object.values(pages)
+      .map(page => ({
+        ...page,
+        pageName: getPageName(page.url),
+        issues: page.issues.sort((a, b) => {
+          const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
+          return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
+        })
+      }))
+      .sort((a, b) => {
+        if (a.url === 'Site-Wide Issues') return -1
+        if (b.url === 'Site-Wide Issues') return 1
+        if (a.pageName === 'Home') return -1
+        if (b.pageName === 'Home') return 1
+        return b.errorCount - a.errorCount
+      })
   }, [results])
 
   return (
@@ -314,19 +345,19 @@ function PublicScanner() {
                   </p>
                 </div>
 
-                {groupedIssues.length > 0 && (
+                {issuesByPage.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Issues Detected ({groupedIssues.length} unique issues)</h3>
-                    <div className="space-y-2">
-                      {groupedIssues.map((issue) => {
-                        const isExpanded = expandedIssues.has(issue.key)
+                    <h3 className="text-lg font-semibold mb-4">Issues by Page ({issuesByPage.length} pages with issues)</h3>
+                    <div className="space-y-3">
+                      {issuesByPage.map((page) => {
+                        const isExpanded = expandedIssues.has(page.url)
                         return (
-                          <div key={issue.key} className="border border-gray-200 rounded-lg overflow-hidden">
+                          <div key={page.url} className="border border-gray-200 rounded-lg overflow-hidden">
                             <div 
-                              className="bg-white hover:bg-gray-50 p-4 cursor-pointer flex items-center justify-between"
-                              onClick={() => toggleIssue(issue.key)}
+                              className="bg-white hover:bg-gray-50 p-4 cursor-pointer"
+                              onClick={() => toggleIssue(page.url)}
                             >
-                              <div className="flex-1 flex items-center gap-4">
+                              <div className="flex items-center gap-4">
                                 <div className="flex-shrink-0">
                                   <svg 
                                     className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} 
@@ -337,73 +368,72 @@ function PublicScanner() {
                                   </svg>
                                 </div>
                                 <div className="flex-1">
-                                  <div className="flex items-center gap-3 mb-1">
-                                    <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
-                                    <span className={`px-2 py-1 text-xs font-semibold rounded ${
-                                      issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
-                                      issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
-                                      issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                      'bg-gray-100 text-gray-800'
-                                    }`}>
-                                      {issue.severity}
-                                    </span>
-                                    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
-                                      {issue.status}
-                                    </span>
-                                  </div>
-                                  <div className="font-medium text-gray-900">{issue.check_name}</div>
+                                  <div className="font-semibold text-gray-900 text-lg">{page.pageName}</div>
+                                  {page.url !== 'Site-Wide Issues' && (
+                                    <a 
+                                      href={page.url} 
+                                      target="_blank" 
+                                      rel="noopener noreferrer"
+                                      className="text-blue-600 hover:text-blue-800 text-sm break-all"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {page.url}
+                                    </a>
+                                  )}
                                 </div>
-                                <div className="flex-shrink-0 text-right">
-                                  <div className="text-lg font-bold text-blue-600">{issue.pages.length}</div>
-                                  <div className="text-xs text-gray-500">{issue.pages.length === 1 ? 'page' : 'pages'}</div>
+                                <div className="flex-shrink-0 flex items-center gap-3">
+                                  {page.errorCount > 0 && (
+                                    <div className="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
+                                      {page.errorCount} error{page.errorCount !== 1 ? 's' : ''}
+                                    </div>
+                                  )}
+                                  {page.warningCount > 0 && (
+                                    <div className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
+                                      {page.warningCount} warning{page.warningCount !== 1 ? 's' : ''}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </div>
                             
                             {isExpanded && (
                               <div className="bg-gray-50 border-t border-gray-200 p-4">
-                                <div className="text-sm font-semibold text-gray-700 mb-3">
-                                  Found on {issue.pages.length} page{issue.pages.length !== 1 ? 's' : ''}:
-                                </div>
                                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                                  {issue.pages.map((page, idx) => (
+                                  {page.issues.map((issue, idx) => (
                                     <div key={idx} className="bg-white p-3 rounded border border-gray-200">
-                                      <div className="flex gap-4">
-                                        {page.image_src && (
+                                      <div className="flex items-start gap-3">
+                                        <div className="flex-1">
+                                          <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                            <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
+                                            <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
+                                              issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                                              issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                                              issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                              'bg-gray-100 text-gray-800'
+                                            }`}>
+                                              {issue.severity}
+                                            </span>
+                                            <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
+                                              {issue.status}
+                                            </span>
+                                          </div>
+                                          <div className="font-medium text-gray-900">{issue.check_name}</div>
+                                          {issue.details && (
+                                            <div className="text-sm text-gray-600 mt-1">{issue.details}</div>
+                                          )}
+                                        </div>
+                                        {issue.image_src && (
                                           <div className="flex-shrink-0">
-                                            <a href={page.image_src} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                                            <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
                                               <img 
-                                                src={page.image_src} 
+                                                src={issue.image_src} 
                                                 alt="Issue reference" 
-                                                className="w-24 h-24 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
+                                                className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
                                                 onError={(e) => { e.target.style.display = 'none' }}
                                               />
                                             </a>
                                           </div>
                                         )}
-                                        <div className="flex-1 min-w-0">
-                                          {page.url ? (
-                                            <a 
-                                              href={page.url} 
-                                              target="_blank" 
-                                              rel="noopener noreferrer"
-                                              className="text-blue-600 hover:text-blue-800 underline break-all text-sm font-medium"
-                                              onClick={(e) => e.stopPropagation()}
-                                            >
-                                              {page.url}
-                                            </a>
-                                          ) : (
-                                            <span className="text-gray-400 text-sm">All pages</span>
-                                          )}
-                                          {page.details && (
-                                            <div className="text-xs text-gray-600 mt-1">{page.details}</div>
-                                          )}
-                                          {page.image_src && (
-                                            <div className="text-xs text-gray-500 mt-1 truncate">
-                                              Image: <a href={page.image_src} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline" onClick={(e) => e.stopPropagation()}>{page.image_src}</a>
-                                            </div>
-                                          )}
-                                        </div>
                                       </div>
                                     </div>
                                   ))}
