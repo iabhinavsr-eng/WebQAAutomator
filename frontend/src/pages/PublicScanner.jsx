@@ -93,23 +93,26 @@ function PublicScanner() {
 
       try {
         const response = await axios.get(`/api/public/results/${id}`)
-        if (response.data.overall_score === -1) {
+        const data = response.data
+        
+        if (data.status === 'failed' || data.overall_score === -1) {
           clearInterval(pollingIntervalRef.current)
           pollingIntervalRef.current = null
           stopProgress()
           setScanning(false)
           setProgress(0)
           toast.error('Scan failed. Please try again or contact support.')
-        } else if (response.data.overall_score > 0 || response.data.pages_scanned > 0) {
+        } else if (data.status === 'completed') {
           clearInterval(pollingIntervalRef.current)
           pollingIntervalRef.current = null
           stopProgress()
           setProgress(100)
-          setResults(response.data)
+          setResults(data)
           setScanning(false)
           toast.success('Scan completed!')
         }
       } catch (error) {
+        console.error('Polling error:', error)
       }
     }
 
