@@ -457,20 +457,35 @@ class CrawlerService:
                 
                 await asyncio.sleep(0.1)
             
-            # After crawling, run AI analysis on alt text quality
-            await self.analyze_alt_text_quality(homepage_html)
+            # After crawling, run AI analysis on alt text quality (with timeout)
+            try:
+                await asyncio.wait_for(self.analyze_alt_text_quality(homepage_html), timeout=45)
+            except asyncio.TimeoutError:
+                print("Alt text analysis timed out, skipping...")
             
-            # After crawling, run Phase 2 analyses
-            await self.analyze_phase2_checks()
+            # After crawling, run Phase 2 analyses (with timeout)
+            try:
+                await asyncio.wait_for(self.analyze_phase2_checks(), timeout=60)
+            except asyncio.TimeoutError:
+                print("Phase 2 checks timed out, skipping...")
             
-            # After crawling, run Phase 3 visual tests (sample pages)
-            await self.analyze_phase3_checks(homepage_html)
+            # After crawling, run Phase 3 visual tests (with timeout)
+            try:
+                await asyncio.wait_for(self.analyze_phase3_checks(homepage_html), timeout=90)
+            except asyncio.TimeoutError:
+                print("Phase 3 visual tests timed out, skipping...")
             
-            # After crawling, run Phase 4 form tests (sample pages)
-            await self.analyze_phase4_checks()
+            # After crawling, run Phase 4 form tests (with timeout)
+            try:
+                await asyncio.wait_for(self.analyze_phase4_checks(), timeout=30)
+            except asyncio.TimeoutError:
+                print("Phase 4 form tests timed out, skipping...")
             
-            # After crawling, run Phase 5 enhanced checks (100% coverage)
-            await self.analyze_phase5_checks(homepage_html)
+            # After crawling, run Phase 5 enhanced checks (with timeout)
+            try:
+                await asyncio.wait_for(self.analyze_phase5_checks(homepage_html), timeout=60)
+            except asyncio.TimeoutError:
+                print("Phase 5 enhanced checks timed out, skipping...")
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -487,8 +502,8 @@ class CrawlerService:
                 self.alt_analyzer.extract_business_context(homepage_html, self.base_url)
                 print(f"Business context: {self.alt_analyzer.business_context}")
             
-            # Analyze alt text quality for sample of images (limit to 30 to avoid timeout)
-            sample_images = self.images_to_analyze[:30]
+            # Analyze alt text quality for sample of images (limit to 15 to avoid timeout)
+            sample_images = self.images_to_analyze[:15]
             print(f"Analyzing {len(sample_images)} sample images with alt text (out of {len(self.images_to_analyze)} total)...")
             poor_quality_issues = self.alt_analyzer.batch_analyze_images(sample_images)
             
