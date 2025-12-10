@@ -536,16 +536,18 @@ class CrawlerService:
             return
         
         try:
-            print(f"Running Phase 2 automated checks on {len(self.pages_data)} pages...")
+            # Limit to 20 pages for brand/tracking checks to avoid timeout
+            sample_pages = self.pages_data[:20]
+            print(f"Running Phase 2 automated checks on {len(sample_pages)} sample pages (out of {len(self.pages_data)} total)...")
             
             # Initialize services
             ai_utils = AIUtilsService()
             brand_service = BrandConsistencyService(ai_utils)
             tracking_service = TrackingValidationService()
             
-            # Run batch analyses
-            brand_results = brand_service.batch_check_consistency(self.pages_data)
-            tracking_results = tracking_service.batch_check_tracking(self.pages_data)
+            # Run batch analyses on sample
+            brand_results = brand_service.batch_check_consistency(sample_pages)
+            tracking_results = tracking_service.batch_check_tracking(sample_pages)
             
             # Add business name consistency issues
             for inconsistency in brand_results.get('inconsistencies', []):
