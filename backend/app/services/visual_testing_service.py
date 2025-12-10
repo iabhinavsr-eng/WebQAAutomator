@@ -31,12 +31,10 @@ class VisualTestingService:
         
         async with PlaywrightService() as pw:
             layout_task = self._check_responsive_layout(pw, url)
-            image_quality_task = self._check_image_quality(pw, url, page_html)
             flickering_task = self._check_flickering(pw, url)
             
-            layout_issues, image_issues, flickering_issues = await asyncio.gather(
+            layout_issues, flickering_issues = await asyncio.gather(
                 layout_task,
-                image_quality_task,
                 flickering_task,
                 return_exceptions=True
             )
@@ -45,11 +43,8 @@ class VisualTestingService:
                 results['layout_issues'] = layout_issues
             else:
                 logger.error(f"Layout check failed: {layout_issues}")
-                
-            if not isinstance(image_issues, Exception):
-                results['image_quality_issues'] = image_issues
-            else:
-                logger.error(f"Image quality check failed: {image_issues}")
+            
+            results['image_quality_issues'] = []
                 
             if not isinstance(flickering_issues, Exception):
                 results['flickering_issues'] = flickering_issues
