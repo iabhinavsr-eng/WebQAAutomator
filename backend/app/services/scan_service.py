@@ -139,6 +139,7 @@ def run_full_scan(site_id: int, max_pages: int = 400):
         asyncio.run(crawler.crawl())
         
         crawler_results = crawler.get_results()
+        page_metadata = crawler.get_page_metadata()
         pages_crawled = crawler.pages_crawled
         development_score = crawler.get_category_score('development')
         design_score = crawler.get_category_score('design')
@@ -164,13 +165,19 @@ def run_full_scan(site_id: int, max_pages: int = 400):
             return
         
         for result in crawler_results:
+            page_url = result.get('page_url')
+            nav_type_str = None
+            if page_url and page_url in page_metadata:
+                nav_type_str = page_metadata[page_url].get('nav_type')
+            
             audit_result = AuditResult(
                 scan_id=scan.id,
                 category=result['category'],
                 check_name=result['check_name'],
                 status=result['status'],
                 severity=result['severity'],
-                page_url=result.get('page_url'),
+                page_url=page_url,
+                nav_type=nav_type_str,
                 details=result.get('details'),
                 image_src=result.get('image_src')
             )

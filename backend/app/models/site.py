@@ -31,6 +31,12 @@ class Severity(str, enum.Enum):
     HIGH = "high"
     CRITICAL = "critical"
 
+class NavType(str, enum.Enum):
+    MAIN_NAV = "main_nav"
+    SERVICE_SUBPAGE = "service_subpage"
+    SERVICE_AREA = "service_area"
+    OTHER = "other"
+
 class Site(Base):
     __tablename__ = "sites"
 
@@ -82,6 +88,7 @@ class AuditResult(Base):
     status = Column(Enum(CheckStatus), nullable=False)
     severity = Column(Enum(Severity), default=Severity.MEDIUM)
     page_url = Column(String, nullable=True)
+    nav_type = Column(Enum(NavType), nullable=True)
     details = Column(Text, nullable=True)
     viewport = Column(String, nullable=True)
     media_type = Column(String, nullable=True)

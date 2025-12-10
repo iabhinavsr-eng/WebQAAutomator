@@ -51,7 +51,7 @@ def url_to_display_name(url: str) -> str:
     return name.title()
 
 def group_results_by_navigation(results: list, base_url: str) -> dict:
-    """Group audit results by navigation structure"""
+    """Group audit results by navigation structure using persisted nav_type or URL patterns"""
     grouped = {
         'main_nav': [],
         'services': [],
@@ -65,20 +65,24 @@ def group_results_by_navigation(results: list, base_url: str) -> dict:
         }
     }
     
-    # Group issues by page
     pages_with_issues = {}
     for result in results:
         page_url = result.get('page_url', '')
         if not page_url:
             continue
         if page_url not in pages_with_issues:
-            pages_with_issues[page_url] = []
-        pages_with_issues[page_url].append(result)
+            pages_with_issues[page_url] = {'issues': [], 'nav_type': None}
+        pages_with_issues[page_url]['issues'].append(result)
+        if result.get('nav_type'):
+            pages_with_issues[page_url]['nav_type'] = result.get('nav_type')
     
-    # Classify and group each page
-    for page_url, issues in pages_with_issues.items():
-        classification = classify_url_by_pattern(page_url, base_url)
-        nav_type = classification['nav_type']
+    for page_url, data in pages_with_issues.items():
+        issues = data['issues']
+        nav_type = data['nav_type']
+        
+        if not nav_type:
+            classification = classify_url_by_pattern(page_url, base_url)
+            nav_type = classification['nav_type']
         
         page_entry = {
             'url': page_url,
@@ -100,7 +104,6 @@ def group_results_by_navigation(results: list, base_url: str) -> dict:
             grouped['other'].append(page_entry)
             grouped['summary']['other_count'] += 1
     
-    # Sort by display name
     for key in ['main_nav', 'services', 'service_areas']:
         grouped[key].sort(key=lambda x: x.get('display_name', ''))
     
@@ -202,6 +205,7 @@ def get_public_results(
             "status": r.status.value if r.status else None,
             "severity": r.severity.value if r.severity else None,
             "page_url": r.page_url,
+            "nav_type": r.nav_type if r.nav_type else None,
             "details": r.details,
             "image_src": r.image_src,
             "timestamp": r.timestamp.isoformat() if r.timestamp else None

@@ -18,6 +18,7 @@ I prefer detailed explanations and want iterative development. Ask before making
 ### UI/UX Decisions
 - **Frontend:** React with Vite and TailwindCSS for a responsive and modern interface.
 - **Reporting:** Generates comprehensive PDF reports with A-F grading, expandable issue lists, and clickable URLs for easy navigation to problem pages.
+- **Navigation-Aware Results:** Issues are grouped by page type (Main Pages, Service Pages, Service Area Pages, Other) with expandable sections for clean organization.
 - **Visuals:** Visual diff viewer for regression testing, multi-viewport layout testing across desktop, tablet, and mobile.
 
 ### Technical Implementations
