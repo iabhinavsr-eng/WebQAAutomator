@@ -111,6 +111,8 @@ def run_full_scan(site_id: int, max_pages: int = 400):
     """Run complete scan for a site (runs in background)"""
     site = None
     db = None
+    scan_id = None
+    site_url = None
     
     try:
         db = get_db_with_retry()
@@ -123,15 +125,43 @@ def run_full_scan(site_id: int, max_pages: int = 400):
             logger.error(f"Site {site_id} not found")
             return
         
+        site_url = site.url
         scan = Scan(site_id=site_id)
         db.add(scan)
         db.commit()
         db.refresh(scan)
+        scan_id = scan.id
         
-        crawler = CrawlerService(site.url, max_pages)
+        db.close()
+        db = None
+        
+        crawler = CrawlerService(site_url, max_pages)
         asyncio.run(crawler.crawl())
         
         crawler_results = crawler.get_results()
+        pages_crawled = crawler.pages_crawled
+        development_score = crawler.get_category_score('development')
+        design_score = crawler.get_category_score('design')
+        content_score = crawler.get_category_score('content')
+        seo_score = crawler.get_category_score('seo')
+        
+        accessibility_service = AccessibilityService()
+        accessibility_score = accessibility_service.check_url(site_url)
+        
+        performance_service = PerformanceService()
+        performance_score = performance_service.check_url(site_url)
+        
+        db = get_db_with_retry()
+        if not db:
+            logger.error(f"Could not reconnect to database after crawl for scan {site_id}")
+            return
+        
+        scan = db.query(Scan).filter(Scan.id == scan_id).first()
+        site = db.query(Site).filter(Site.id == site_id).first()
+        
+        if not scan or not site:
+            logger.error(f"Scan or site not found after crawl for site {site_id}")
+            return
         
         for result in crawler_results:
             audit_result = AuditResult(
@@ -146,18 +176,12 @@ def run_full_scan(site_id: int, max_pages: int = 400):
             )
             db.add(audit_result)
         
-        scan.pages_scanned = crawler.pages_crawled
-        scan.development_score = crawler.get_category_score('development')
-        scan.design_score = crawler.get_category_score('design')
-        scan.content_score = crawler.get_category_score('content')
-        scan.seo_score = crawler.get_category_score('seo')
-        
-        accessibility_service = AccessibilityService()
-        accessibility_score = accessibility_service.check_url(site.url)
+        scan.pages_scanned = pages_crawled
+        scan.development_score = development_score
+        scan.design_score = design_score
+        scan.content_score = content_score
+        scan.seo_score = seo_score
         scan.accessibility_score = accessibility_score
-        
-        performance_service = PerformanceService()
-        performance_score = performance_service.check_url(site.url)
         scan.performance_score = performance_score
         
         category_scores = [
@@ -170,6 +194,8 @@ def run_full_scan(site_id: int, max_pages: int = 400):
         ]
         scan.overall_score = sum(category_scores) / len(category_scores)
         scan.grade = calculate_grade(scan.overall_score)
+        
+        db.commit()
         
         scan.issues_found = db.query(AuditResult).filter(
             AuditResult.scan_id == scan.id,
