@@ -189,27 +189,54 @@ function PublicScanner() {
       if (url === 'Site-Wide Issues') return url
       try {
         const parsed = new URL(url)
-        const path = parsed.pathname
-        if (path === '/' || path === '') return 'Home'
+        const path = parsed.pathname.replace(/\/$/, '')
+        if (path === '' || path === '/') return 'Home'
         const segments = path.split('/').filter(Boolean)
-        return segments[segments.length - 1].replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+        const lastSegment = segments[segments.length - 1]
+        const cleanName = lastSegment
+          .replace(/\.(html|php|cfm|aspx|asp|htm)$/i, '')
+          .replace(/[-_]/g, ' ')
+          .replace(/\b\w/g, l => l.toUpperCase())
+        if (cleanName.toLowerCase() === 'home' || cleanName.toLowerCase() === 'index') {
+          return 'Home'
+        }
+        return cleanName
       } catch {
         return url
       }
     }
     
-    return Object.values(pages)
+    const mergedPages = {}
+    Object.values(pages).forEach(page => {
+      const pageName = getPageName(page.url)
+      if (!mergedPages[pageName]) {
+        mergedPages[pageName] = {
+          url: page.url,
+          pageName: pageName,
+          issues: [],
+          errorCount: 0,
+          warningCount: 0,
+          urls: [page.url]
+        }
+      } else {
+        mergedPages[pageName].urls.push(page.url)
+      }
+      mergedPages[pageName].issues.push(...page.issues)
+      mergedPages[pageName].errorCount += page.errorCount
+      mergedPages[pageName].warningCount += page.warningCount
+    })
+    
+    return Object.values(mergedPages)
       .map(page => ({
         ...page,
-        pageName: getPageName(page.url),
         issues: page.issues.sort((a, b) => {
           const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
           return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
         })
       }))
       .sort((a, b) => {
-        if (a.url === 'Site-Wide Issues') return -1
-        if (b.url === 'Site-Wide Issues') return 1
+        if (a.pageName === 'Site-Wide Issues') return -1
+        if (b.pageName === 'Site-Wide Issues') return 1
         if (a.pageName === 'Home') return -1
         if (b.pageName === 'Home') return 1
         return b.errorCount - a.errorCount
@@ -343,10 +370,10 @@ function PublicScanner() {
                     <div className="flex flex-wrap gap-2 mb-4 border-b border-gray-200 pb-4">
                       {issuesByPage.map((page) => (
                         <button
-                          key={page.url}
-                          onClick={() => setSelectedPage(selectedPage === page.url ? null : page.url)}
+                          key={page.pageName}
+                          onClick={() => setSelectedPage(selectedPage === page.pageName ? null : page.pageName)}
                           className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
-                            selectedPage === page.url
+                            selectedPage === page.pageName
                               ? 'bg-blue-600 text-white shadow-md'
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                           }`}
@@ -354,7 +381,7 @@ function PublicScanner() {
                           <span>{page.pageName}</span>
                           {page.errorCount > 0 && (
                             <span className={`px-1.5 py-0.5 text-xs rounded-full ${
-                              selectedPage === page.url ? 'bg-white text-red-600' : 'bg-red-100 text-red-800'
+                              selectedPage === page.pageName ? 'bg-white text-red-600' : 'bg-red-100 text-red-800'
                             }`}>
                               {page.errorCount}
                             </span>
@@ -363,22 +390,25 @@ function PublicScanner() {
                       ))}
                     </div>
 
-                    {selectedPage && issuesByPage.find(p => p.url === selectedPage) && (
+                    {selectedPage && issuesByPage.find(p => p.pageName === selectedPage) && (
                       <div className="bg-gray-50 rounded-lg p-4">
-                        {issuesByPage.find(p => p.url === selectedPage).url !== 'Site-Wide Issues' && (
-                          <div className="mb-4">
-                            <a 
-                              href={issuesByPage.find(p => p.url === selectedPage).url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-800 text-sm underline"
-                            >
-                              {issuesByPage.find(p => p.url === selectedPage).url}
-                            </a>
+                        {issuesByPage.find(p => p.pageName === selectedPage).pageName !== 'Site-Wide Issues' && (
+                          <div className="mb-4 space-y-1">
+                            {issuesByPage.find(p => p.pageName === selectedPage).urls.map((pageUrl, idx) => (
+                              <a 
+                                key={idx}
+                                href={pageUrl} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:text-blue-800 text-sm underline block"
+                              >
+                                {pageUrl}
+                              </a>
+                            ))}
                           </div>
                         )}
                         <div className="space-y-3">
-                          {issuesByPage.find(p => p.url === selectedPage).issues.map((issue, idx) => (
+                          {issuesByPage.find(p => p.pageName === selectedPage).issues.map((issue, idx) => (
                             <div key={idx} className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
                               <div className="flex items-start gap-3">
                                 <div className="flex-1">
