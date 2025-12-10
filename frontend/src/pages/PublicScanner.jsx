@@ -7,7 +7,7 @@ function PublicScanner() {
   const [scanning, setScanning] = useState(false)
   const [results, setResults] = useState(null)
   const [scanId, setScanId] = useState(null)
-  const [expandedIssues, setExpandedIssues] = useState(new Set())
+  const [selectedPage, setSelectedPage] = useState(null)
   const [progress, setProgress] = useState(0)
   const pollingIntervalRef = useRef(null)
   const progressIntervalRef = useRef(null)
@@ -135,15 +135,6 @@ function PublicScanner() {
     return colors[status] || 'bg-gray-100 text-gray-800'
   }
 
-  const toggleIssue = (issueKey) => {
-    const newExpanded = new Set(expandedIssues)
-    if (newExpanded.has(issueKey)) {
-      newExpanded.delete(issueKey)
-    } else {
-      newExpanded.add(issueKey)
-    }
-    setExpandedIssues(newExpanded)
-  }
 
   const handleDownloadErrorsReport = async () => {
     if (!scanId) return
@@ -347,103 +338,93 @@ function PublicScanner() {
 
                 {issuesByPage.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold mb-4">Issues by Page ({issuesByPage.length} pages with issues)</h3>
-                    <div className="space-y-3">
-                      {issuesByPage.map((page) => {
-                        const isExpanded = expandedIssues.has(page.url)
-                        return (
-                          <div key={page.url} className="border border-gray-200 rounded-lg overflow-hidden">
-                            <div 
-                              className="bg-white hover:bg-gray-50 p-4 cursor-pointer"
-                              onClick={() => toggleIssue(page.url)}
+                    <h3 className="text-lg font-semibold mb-4">Issues by Page</h3>
+                    
+                    <div className="flex flex-wrap gap-2 mb-4 border-b border-gray-200 pb-4">
+                      {issuesByPage.map((page) => (
+                        <button
+                          key={page.url}
+                          onClick={() => setSelectedPage(selectedPage === page.url ? null : page.url)}
+                          className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
+                            selectedPage === page.url
+                              ? 'bg-blue-600 text-white shadow-md'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          }`}
+                        >
+                          <span>{page.pageName}</span>
+                          {page.errorCount > 0 && (
+                            <span className={`px-1.5 py-0.5 text-xs rounded-full ${
+                              selectedPage === page.url ? 'bg-white text-red-600' : 'bg-red-100 text-red-800'
+                            }`}>
+                              {page.errorCount}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+
+                    {selectedPage && issuesByPage.find(p => p.url === selectedPage) && (
+                      <div className="bg-gray-50 rounded-lg p-4">
+                        {issuesByPage.find(p => p.url === selectedPage).url !== 'Site-Wide Issues' && (
+                          <div className="mb-4">
+                            <a 
+                              href={issuesByPage.find(p => p.url === selectedPage).url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 text-sm underline"
                             >
-                              <div className="flex items-center gap-4">
-                                <div className="flex-shrink-0">
-                                  <svg 
-                                    className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} 
-                                    fill="currentColor" 
-                                    viewBox="0 0 20 20"
-                                  >
-                                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                  </svg>
-                                </div>
+                              {issuesByPage.find(p => p.url === selectedPage).url}
+                            </a>
+                          </div>
+                        )}
+                        <div className="space-y-3">
+                          {issuesByPage.find(p => p.url === selectedPage).issues.map((issue, idx) => (
+                            <div key={idx} className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                              <div className="flex items-start gap-3">
                                 <div className="flex-1">
-                                  <div className="font-semibold text-gray-900 text-lg">{page.pageName}</div>
-                                  {page.url !== 'Site-Wide Issues' && (
-                                    <a 
-                                      href={page.url} 
-                                      target="_blank" 
-                                      rel="noopener noreferrer"
-                                      className="text-blue-600 hover:text-blue-800 text-sm break-all"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      {page.url}
+                                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                    <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
+                                    <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
+                                      issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                                      issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                                      issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                      'bg-gray-100 text-gray-800'
+                                    }`}>
+                                      {issue.severity}
+                                    </span>
+                                    <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
+                                      {issue.status}
+                                    </span>
+                                  </div>
+                                  <div className="font-medium text-gray-900 text-base">{issue.check_name}</div>
+                                  {issue.details && (
+                                    <div className="text-sm text-gray-600 mt-2">{issue.details}</div>
+                                  )}
+                                </div>
+                                {issue.image_src && (
+                                  <div className="flex-shrink-0">
+                                    <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
+                                      <img 
+                                        src={issue.image_src} 
+                                        alt="Issue reference" 
+                                        className="w-20 h-20 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
+                                        onError={(e) => { e.target.style.display = 'none' }}
+                                      />
                                     </a>
-                                  )}
-                                </div>
-                                <div className="flex-shrink-0 flex items-center gap-3">
-                                  {page.errorCount > 0 && (
-                                    <div className="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
-                                      {page.errorCount} error{page.errorCount !== 1 ? 's' : ''}
-                                    </div>
-                                  )}
-                                  {page.warningCount > 0 && (
-                                    <div className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
-                                      {page.warningCount} warning{page.warningCount !== 1 ? 's' : ''}
-                                    </div>
-                                  )}
-                                </div>
+                                  </div>
+                                )}
                               </div>
                             </div>
-                            
-                            {isExpanded && (
-                              <div className="bg-gray-50 border-t border-gray-200 p-4">
-                                <div className="space-y-2 max-h-96 overflow-y-auto">
-                                  {page.issues.map((issue, idx) => (
-                                    <div key={idx} className="bg-white p-3 rounded border border-gray-200">
-                                      <div className="flex items-start gap-3">
-                                        <div className="flex-1">
-                                          <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                            <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
-                                            <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
-                                              issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
-                                              issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
-                                              issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                              'bg-gray-100 text-gray-800'
-                                            }`}>
-                                              {issue.severity}
-                                            </span>
-                                            <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
-                                              {issue.status}
-                                            </span>
-                                          </div>
-                                          <div className="font-medium text-gray-900">{issue.check_name}</div>
-                                          {issue.details && (
-                                            <div className="text-sm text-gray-600 mt-1">{issue.details}</div>
-                                          )}
-                                        </div>
-                                        {issue.image_src && (
-                                          <div className="flex-shrink-0">
-                                            <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
-                                              <img 
-                                                src={issue.image_src} 
-                                                alt="Issue reference" 
-                                                className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
-                                                onError={(e) => { e.target.style.display = 'none' }}
-                                              />
-                                            </a>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!selectedPage && (
+                      <div className="text-center text-gray-500 py-8">
+                        Click a page above to view its issues
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
