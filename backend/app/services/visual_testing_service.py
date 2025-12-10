@@ -131,7 +131,13 @@ class VisualTestingService:
                     continue
                 
                 try:
-                    full_url = src if src.startswith('http') else f"{url.rstrip('/')}/{src.lstrip('/')}"
+                    if src.startswith('http'):
+                        full_url = src
+                    elif src.startswith('//'):
+                        full_url = 'https:' + src
+                    else:
+                        from urllib.parse import urljoin
+                        full_url = urljoin(url, src)
                     
                     analysis = await self.ai_utils.analyze_image_quality(full_url, url)
                     
