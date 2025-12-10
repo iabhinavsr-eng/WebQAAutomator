@@ -164,6 +164,8 @@ function PublicScanner() {
     
     const pages = {}
     results.audit_results.forEach(issue => {
+      if (issue.status !== 'fail' && issue.status !== 'warning') return
+      
       const pageUrl = issue.page_url || 'Site-Wide Issues'
       if (!pages[pageUrl]) {
         pages[pageUrl] = {
