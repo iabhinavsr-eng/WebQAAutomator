@@ -31,7 +31,7 @@ class BrandConsistencyService:
         """
         Check a single page for business name inconsistencies
         
-        Returns list of issues found on this page
+        Returns list of issues found on this page - ONLY for actual misspellings
         """
         if not self.business_name or self.business_name == 'Unknown':
             return []
@@ -56,8 +56,12 @@ class BrandConsistencyService:
             if variation_lower == base_name:
                 continue
             
-            # Already filtered by _find_name_variations (70-99% similar)
-            # Just add to issues - no additional filtering needed
+            issue_type = self._classify_issue(self.business_name, variation)
+            
+            # ONLY flag actual typos/misspellings - not capitalization, spacing, or other variations
+            if issue_type != 'possible_typo':
+                continue
+            
             similarity = SequenceMatcher(None, base_name, variation_lower).ratio()
             
             issues.append({
@@ -65,8 +69,8 @@ class BrandConsistencyService:
                 'expected': self.business_name,
                 'found': variation,
                 'similarity': round(similarity, 2),
-                'issue_type': self._classify_issue(self.business_name, variation),
-                'severity': 'high' if similarity < 0.85 else 'medium'
+                'issue_type': issue_type,
+                'severity': 'medium'  # Typos are medium severity, not critical
             })
         
         return issues
