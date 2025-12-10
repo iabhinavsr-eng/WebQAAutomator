@@ -617,7 +617,9 @@ class CrawlerService:
             
             visual_service = VisualTestingService()
             
-            sample_pages = self.pages_data[:3]
+            sample_pages = self.pages_data[:2]
+            
+            phase3_timeout = 60
             
             for page_data in sample_pages:
                 url = page_data['url']
@@ -625,11 +627,18 @@ class CrawlerService:
                 
                 print(f"Visual testing: {url}")
                 
-                visual_results = await visual_service.run_visual_tests(
-                    url, 
-                    html,
-                    homepage_html if url != self.base_url else None
-                )
+                try:
+                    visual_results = await asyncio.wait_for(
+                        visual_service.run_visual_tests(
+                            url, 
+                            html,
+                            homepage_html if url != self.base_url else None
+                        ),
+                        timeout=phase3_timeout
+                    )
+                except asyncio.TimeoutError:
+                    print(f"Visual testing timed out for {url}, skipping...")
+                    continue
                 
                 for layout_issue in visual_results.get('layout_issues', []):
                     self.results.append({

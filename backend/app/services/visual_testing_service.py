@@ -31,25 +31,20 @@ class VisualTestingService:
         
         async with PlaywrightService() as pw:
             layout_task = self._check_responsive_layout(pw, url)
-            flickering_task = self._check_flickering(pw, url)
             
-            layout_issues, flickering_issues = await asyncio.gather(
-                layout_task,
-                flickering_task,
-                return_exceptions=True
-            )
-            
-            if not isinstance(layout_issues, Exception):
-                results['layout_issues'] = layout_issues
-            else:
-                logger.error(f"Layout check failed: {layout_issues}")
+            try:
+                layout_issues = await asyncio.wait_for(layout_task, timeout=30)
+                if not isinstance(layout_issues, Exception):
+                    results['layout_issues'] = layout_issues
+                else:
+                    logger.error(f"Layout check failed: {layout_issues}")
+            except asyncio.TimeoutError:
+                logger.warning(f"Layout check timed out for {url}")
+            except Exception as e:
+                logger.error(f"Layout check failed: {e}")
             
             results['image_quality_issues'] = []
-                
-            if not isinstance(flickering_issues, Exception):
-                results['flickering_issues'] = flickering_issues
-            else:
-                logger.error(f"Flickering check failed: {flickering_issues}")
+            results['flickering_issues'] = []
         
         if homepage_html:
             typo_issues = await self._check_typography_consistency(page_html, homepage_html, url)
