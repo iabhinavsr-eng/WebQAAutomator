@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from urllib.parse import urlparse
 from ..core.database import get_db
 from ..models.site import Site, Scan, SiteStatus
 from .schemas import ScanRequest, ScanResponse
@@ -9,6 +10,101 @@ import logging
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/public", tags=["Public"])
+
+def classify_url_by_pattern(url: str, base_url: str) -> dict:
+    """Classify URL based on common patterns"""
+    parsed = urlparse(url)
+    path = parsed.path.lower()
+    
+    # Service area patterns
+    service_area_patterns = ['/service-area', '/service_area', '/location', '/areas', '/serving', '/cities']
+    for pattern in service_area_patterns:
+        if pattern in path:
+            return {'nav_type': 'service_area', 'parent': None}
+    
+    # Service patterns
+    service_patterns = ['/services/', '/service/', '/pages/']
+    for pattern in service_patterns:
+        if pattern in path:
+            return {'nav_type': 'service_subpage', 'parent': 'services'}
+    
+    # Blog patterns
+    blog_patterns = ['/blog', '/news', '/articles', '/posts']
+    for pattern in blog_patterns:
+        if pattern in path:
+            return {'nav_type': 'other', 'parent': 'blog'}
+    
+    # Main nav - homepage or top-level pages
+    if not path or path == '/' or path.count('/') <= 1:
+        return {'nav_type': 'main_nav', 'parent': None}
+    
+    return {'nav_type': 'other', 'parent': None}
+
+def url_to_display_name(url: str) -> str:
+    """Convert URL to display name"""
+    parsed = urlparse(url)
+    path = parsed.path.strip('/')
+    if not path:
+        return 'Home'
+    last_segment = path.split('/')[-1]
+    name = last_segment.replace('-', ' ').replace('_', ' ')
+    return name.title()
+
+def group_results_by_navigation(results: list, base_url: str) -> dict:
+    """Group audit results by navigation structure"""
+    grouped = {
+        'main_nav': [],
+        'services': [],
+        'service_areas': [],
+        'other': [],
+        'summary': {
+            'main_nav_count': 0,
+            'services_count': 0,
+            'service_areas_count': 0,
+            'other_count': 0
+        }
+    }
+    
+    # Group issues by page
+    pages_with_issues = {}
+    for result in results:
+        page_url = result.get('page_url', '')
+        if not page_url:
+            continue
+        if page_url not in pages_with_issues:
+            pages_with_issues[page_url] = []
+        pages_with_issues[page_url].append(result)
+    
+    # Classify and group each page
+    for page_url, issues in pages_with_issues.items():
+        classification = classify_url_by_pattern(page_url, base_url)
+        nav_type = classification['nav_type']
+        
+        page_entry = {
+            'url': page_url,
+            'display_name': url_to_display_name(page_url),
+            'issues': issues,
+            'issue_count': len(issues)
+        }
+        
+        if nav_type == 'main_nav':
+            grouped['main_nav'].append(page_entry)
+            grouped['summary']['main_nav_count'] += 1
+        elif nav_type == 'service_subpage':
+            grouped['services'].append(page_entry)
+            grouped['summary']['services_count'] += 1
+        elif nav_type == 'service_area':
+            grouped['service_areas'].append(page_entry)
+            grouped['summary']['service_areas_count'] += 1
+        else:
+            grouped['other'].append(page_entry)
+            grouped['summary']['other_count'] += 1
+    
+    # Sort by display name
+    for key in ['main_nav', 'services', 'service_areas']:
+        grouped[key].sort(key=lambda x: x.get('display_name', ''))
+    
+    return grouped
 
 @router.post("/scan")
 def public_scan(
@@ -96,6 +192,26 @@ def get_public_results(
         }
     
     scan = scans[0]
+    
+    # Build flat audit results list
+    audit_results = [
+        {
+            "id": r.id,
+            "category": r.category.value if r.category else None,
+            "check_name": r.check_name,
+            "status": r.status.value if r.status else None,
+            "severity": r.severity.value if r.severity else None,
+            "page_url": r.page_url,
+            "details": r.details,
+            "image_src": r.image_src,
+            "timestamp": r.timestamp.isoformat() if r.timestamp else None
+        }
+        for r in scan.audit_results
+    ]
+    
+    # Group results by navigation structure
+    grouped_results = group_results_by_navigation(audit_results, site.url)
+    
     return {
         "status": "completed",
         "id": scan.id,
@@ -111,18 +227,6 @@ def get_public_results(
         "performance_score": scan.performance_score,
         "pages_scanned": scan.pages_scanned,
         "issues_found": scan.issues_found,
-        "audit_results": [
-            {
-                "id": r.id,
-                "category": r.category.value if r.category else None,
-                "check_name": r.check_name,
-                "status": r.status.value if r.status else None,
-                "severity": r.severity.value if r.severity else None,
-                "page_url": r.page_url,
-                "details": r.details,
-                "image_src": r.image_src,
-                "timestamp": r.timestamp.isoformat() if r.timestamp else None
-            }
-            for r in scan.audit_results
-        ]
+        "audit_results": audit_results,
+        "grouped_results": grouped_results
     }

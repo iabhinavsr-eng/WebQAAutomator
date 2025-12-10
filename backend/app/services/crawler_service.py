@@ -8,6 +8,7 @@ from .alt_text_analyzer import AltTextAnalyzer
 from .ai_utils import AIUtilsService
 from .brand_consistency_service import BrandConsistencyService
 from .tracking_validation_service import TrackingValidationService
+from .navigation_service import NavigationService
 
 class CrawlerService:
     def __init__(self, base_url: str, max_pages: int = 400):
@@ -20,6 +21,8 @@ class CrawlerService:
         self.alt_analyzer = None
         self.images_to_analyze: List[Dict] = []
         self.pages_data: List[Dict] = []
+        self.nav_service = NavigationService(base_url)
+        self.page_metadata: Dict[str, Dict] = {}
         
         parsed = urlparse(self.base_url)
         self.domain = parsed.netloc
@@ -255,20 +258,25 @@ class CrawlerService:
                 'details': 'Page has no clear CTA (Contact Us, Call Us, etc.)'
             })
         
-        # Content Testing: Generic link text validation
+        # Content Testing: Generic link text validation (deduplicated)
         links = soup.find_all('a')
         generic_texts = ['click here', 'read more', 'learn more', 'click', 'here']
+        found_generic = {}
         for link in links:
             link_text = link.get_text().strip().lower()
             if link_text in generic_texts:
-                self.results.append({
-                    'category': CheckCategory.SEO,
-                    'check_name': 'Generic Link Text',
-                    'status': CheckStatus.WARNING,
-                    'severity': Severity.LOW,
-                    'page_url': url,
-                    'details': f'Generic link text found: "{link_text}" - not SEO-friendly'
-                })
+                found_generic[link_text] = found_generic.get(link_text, 0) + 1
+        
+        if found_generic:
+            generic_summary = ', '.join([f'"{text}" ({count}x)' for text, count in found_generic.items()])
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Generic Link Text',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'Generic link text found: {generic_summary} - not SEO-friendly'
+            })
         
         # Logo & Branding: Check for favicon
         if url == self.base_url:  # Only check on homepage
@@ -429,12 +437,18 @@ class CrawlerService:
                     # Save homepage HTML for context analysis
                     if url == self.base_url:
                         homepage_html = html
+                        # Extract navigation structure from homepage
+                        print("Extracting navigation structure from homepage...")
+                        self.nav_service.extract_navigation(html)
                     
                     # Store page data for Phase 2 analysis
                     self.pages_data.append({
                         'url': url,
                         'html': html
                     })
+                    
+                    # Classify this page
+                    self.page_metadata[url] = self.nav_service.classify_url(url)
                     
                     self.analyze_page(html, url)
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
@@ -875,6 +889,18 @@ class CrawlerService:
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
         return self.results
+    
+    def get_grouped_results(self) -> Dict:
+        """Get results grouped by navigation structure"""
+        return self.nav_service.group_results_by_navigation(self.results, self.page_metadata)
+    
+    def get_page_metadata(self) -> Dict[str, Dict]:
+        """Get page classification metadata"""
+        return self.page_metadata
+    
+    def get_nav_structure(self) -> Dict:
+        """Get detected navigation structure"""
+        return self.nav_service.nav_structure
     
     def get_category_score(self, category: str) -> float:
         """Calculate score for a specific category"""

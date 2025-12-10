@@ -159,94 +159,134 @@ function PublicScanner() {
     }
   }
 
-  const issuesByPage = useMemo(() => {
-    if (!results?.audit_results) return []
-    
-    const pages = {}
-    results.audit_results.forEach(issue => {
-      if (issue.status !== 'fail' && issue.status !== 'warning') return
-      
-      const pageUrl = issue.page_url || 'Site-Wide Issues'
-      if (!pages[pageUrl]) {
-        pages[pageUrl] = {
-          url: pageUrl,
-          issues: [],
-          errorCount: 0,
-          warningCount: 0
-        }
-      }
-      pages[pageUrl].issues.push({
-        category: issue.category,
-        check_name: issue.check_name,
-        status: issue.status,
-        severity: issue.severity,
-        details: issue.details,
-        image_src: issue.image_src || null
-      })
-      if (issue.status === 'fail') {
-        pages[pageUrl].errorCount++
-      } else if (issue.status === 'warning') {
-        pages[pageUrl].warningCount++
-      }
-    })
-    
-    const getPageName = (url) => {
-      if (url === 'Site-Wide Issues') return url
-      try {
-        const parsed = new URL(url)
-        const path = parsed.pathname.replace(/\/$/, '')
-        if (path === '' || path === '/') return 'Home'
-        const segments = path.split('/').filter(Boolean)
-        const lastSegment = segments[segments.length - 1]
-        const cleanName = lastSegment
-          .replace(/\.(html|php|cfm|aspx|asp|htm)$/i, '')
-          .replace(/[-_]/g, ' ')
-          .replace(/\b\w/g, l => l.toUpperCase())
-        if (cleanName.toLowerCase() === 'home' || cleanName.toLowerCase() === 'index') {
-          return 'Home'
-        }
-        return cleanName
-      } catch {
-        return url
-      }
+  const [expandedSections, setExpandedSections] = useState({
+    main_nav: true,
+    services: false,
+    service_areas: false,
+    other: false
+  })
+
+  const toggleSection = (section) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }))
+  }
+
+  const groupedResults = useMemo(() => {
+    if (!results?.grouped_results) {
+      return null
     }
     
-    const mergedPages = {}
-    Object.values(pages).forEach(page => {
-      const pageName = getPageName(page.url)
-      if (!mergedPages[pageName]) {
-        mergedPages[pageName] = {
-          url: page.url,
-          pageName: pageName,
-          issues: [],
-          errorCount: 0,
-          warningCount: 0,
-          urls: [page.url]
-        }
-      } else {
-        mergedPages[pageName].urls.push(page.url)
-      }
-      mergedPages[pageName].issues.push(...page.issues)
-      mergedPages[pageName].errorCount += page.errorCount
-      mergedPages[pageName].warningCount += page.warningCount
-    })
-    
-    return Object.values(mergedPages)
-      .map(page => ({
+    const filterIssuesOnly = (pages) => {
+      return pages.filter(page => {
+        const hasIssues = page.issues.some(i => i.status === 'fail' || i.status === 'warning')
+        return hasIssues
+      }).map(page => ({
         ...page,
-        issues: page.issues.sort((a, b) => {
-          const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
-          return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
-        })
+        issues: page.issues.filter(i => i.status === 'fail' || i.status === 'warning')
+          .sort((a, b) => {
+            const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
+            return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
+          }),
+        errorCount: page.issues.filter(i => i.status === 'fail').length,
+        warningCount: page.issues.filter(i => i.status === 'warning').length
       }))
-      .sort((a, b) => {
-        if (a.pageName === 'Site-Wide Issues') return -1
-        if (b.pageName === 'Site-Wide Issues') return 1
-        if (a.pageName === 'Home') return -1
-        if (b.pageName === 'Home') return 1
-        return b.errorCount - a.errorCount
-      })
+    }
+    
+    return {
+      main_nav: filterIssuesOnly(results.grouped_results.main_nav || []),
+      services: filterIssuesOnly(results.grouped_results.services || []),
+      service_areas: filterIssuesOnly(results.grouped_results.service_areas || []),
+      other: filterIssuesOnly(results.grouped_results.other || []),
+      summary: results.grouped_results.summary || {}
+    }
   }, [results])
+
+  const PageIssueCard = ({ page, getStatusColor }) => {
+    const [expanded, setExpanded] = useState(false)
+    
+    return (
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <span className="font-medium text-gray-900">{page.display_name}</span>
+            <div className="flex items-center gap-2">
+              {page.errorCount > 0 && (
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-800">
+                  {page.errorCount} errors
+                </span>
+              )}
+              {page.warningCount > 0 && (
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                  {page.warningCount} warnings
+                </span>
+              )}
+            </div>
+          </div>
+          <svg className={`w-5 h-5 text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        
+        {expanded && (
+          <div className="border-t border-gray-200 p-4 bg-gray-50">
+            <a 
+              href={page.url} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:text-blue-800 text-sm underline block mb-4"
+            >
+              {page.url}
+            </a>
+            <div className="space-y-3">
+              {page.issues.map((issue, idx) => (
+                <div key={idx} className="bg-white p-3 rounded-lg border border-gray-200">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className="text-xs font-semibold text-gray-600">{issue.category}</span>
+                        <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
+                          issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                          issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                          issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {issue.severity}
+                        </span>
+                        <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
+                          {issue.status}
+                        </span>
+                      </div>
+                      <div className="font-medium text-gray-900 text-sm">{issue.check_name}</div>
+                      {issue.details && (
+                        <div className="text-xs text-gray-600 mt-1">{issue.details}</div>
+                      )}
+                    </div>
+                    {issue.image_src && (
+                      <div className="flex-shrink-0">
+                        <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
+                          <img 
+                            src={issue.image_src} 
+                            alt="Issue reference" 
+                            className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
+                            onError={(e) => { e.target.style.display = 'none' }}
+                          />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600">
@@ -368,96 +408,114 @@ function PublicScanner() {
                   </p>
                 </div>
 
-                {issuesByPage.length > 0 && (
+                {groupedResults && (
                   <div>
                     <h3 className="text-lg font-semibold mb-4">Issues by Page</h3>
                     
-                    <div className="flex flex-wrap gap-2 mb-4 border-b border-gray-200 pb-4">
-                      {issuesByPage.map((page) => (
+                    {/* Main Navigation Pages */}
+                    {groupedResults.main_nav.length > 0 && (
+                      <div className="mb-6">
                         <button
-                          key={page.pageName}
-                          onClick={() => setSelectedPage(selectedPage === page.pageName ? null : page.pageName)}
-                          className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
-                            selectedPage === page.pageName
-                              ? 'bg-blue-600 text-white shadow-md'
-                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                          }`}
+                          onClick={() => toggleSection('main_nav')}
+                          className="w-full flex items-center justify-between p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
                         >
-                          <span>{page.pageName}</span>
-                          {page.errorCount > 0 && (
-                            <span className={`px-1.5 py-0.5 text-xs rounded-full ${
-                              selectedPage === page.pageName ? 'bg-white text-red-600' : 'bg-red-100 text-red-800'
-                            }`}>
-                              {page.errorCount}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-blue-800">Main Pages</span>
+                            <span className="text-sm text-blue-600">({groupedResults.main_nav.length} pages with issues)</span>
+                          </div>
+                          <svg className={`w-5 h-5 text-blue-600 transition-transform ${expandedSections.main_nav ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
                         </button>
-                      ))}
-                    </div>
-
-                    {selectedPage && issuesByPage.find(p => p.pageName === selectedPage) && (
-                      <div className="bg-gray-50 rounded-lg p-4">
-                        {issuesByPage.find(p => p.pageName === selectedPage).pageName !== 'Site-Wide Issues' && (
-                          <div className="mb-4 space-y-1">
-                            {issuesByPage.find(p => p.pageName === selectedPage).urls.map((pageUrl, idx) => (
-                              <a 
-                                key={idx}
-                                href={pageUrl} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                className="text-blue-600 hover:text-blue-800 text-sm underline block"
-                              >
-                                {pageUrl}
-                              </a>
+                        {expandedSections.main_nav && (
+                          <div className="mt-2 space-y-2">
+                            {groupedResults.main_nav.map((page, pageIdx) => (
+                              <PageIssueCard key={pageIdx} page={page} getStatusColor={getStatusColor} />
                             ))}
                           </div>
                         )}
-                        <div className="space-y-3">
-                          {issuesByPage.find(p => p.pageName === selectedPage).issues.map((issue, idx) => (
-                            <div key={idx} className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
-                              <div className="flex items-start gap-3">
-                                <div className="flex-1">
-                                  <div className="flex items-center gap-2 mb-2 flex-wrap">
-                                    <span className="text-sm font-semibold text-gray-700">{issue.category}</span>
-                                    <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
-                                      issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
-                                      issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
-                                      issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                      'bg-gray-100 text-gray-800'
-                                    }`}>
-                                      {issue.severity}
-                                    </span>
-                                    <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
-                                      {issue.status}
-                                    </span>
-                                  </div>
-                                  <div className="font-medium text-gray-900 text-base">{issue.check_name}</div>
-                                  {issue.details && (
-                                    <div className="text-sm text-gray-600 mt-2">{issue.details}</div>
-                                  )}
-                                </div>
-                                {issue.image_src && (
-                                  <div className="flex-shrink-0">
-                                    <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
-                                      <img 
-                                        src={issue.image_src} 
-                                        alt="Issue reference" 
-                                        className="w-20 h-20 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
-                                        onError={(e) => { e.target.style.display = 'none' }}
-                                      />
-                                    </a>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
                       </div>
                     )}
 
-                    {!selectedPage && (
+                    {/* Service Pages */}
+                    {groupedResults.services.length > 0 && (
+                      <div className="mb-6">
+                        <button
+                          onClick={() => toggleSection('services')}
+                          className="w-full flex items-center justify-between p-3 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-purple-800">Service Pages</span>
+                            <span className="text-sm text-purple-600">({groupedResults.services.length} pages with issues)</span>
+                          </div>
+                          <svg className={`w-5 h-5 text-purple-600 transition-transform ${expandedSections.services ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                        {expandedSections.services && (
+                          <div className="mt-2 space-y-2">
+                            {groupedResults.services.map((page, pageIdx) => (
+                              <PageIssueCard key={pageIdx} page={page} getStatusColor={getStatusColor} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Service Area Pages */}
+                    {groupedResults.service_areas.length > 0 && (
+                      <div className="mb-6">
+                        <button
+                          onClick={() => toggleSection('service_areas')}
+                          className="w-full flex items-center justify-between p-3 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-green-800">Service Area Pages</span>
+                            <span className="text-sm text-green-600">({groupedResults.service_areas.length} pages with issues)</span>
+                          </div>
+                          <svg className={`w-5 h-5 text-green-600 transition-transform ${expandedSections.service_areas ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                        {expandedSections.service_areas && (
+                          <div className="mt-2 space-y-2">
+                            {groupedResults.service_areas.map((page, pageIdx) => (
+                              <PageIssueCard key={pageIdx} page={page} getStatusColor={getStatusColor} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Other Pages */}
+                    {groupedResults.other.length > 0 && (
+                      <div className="mb-6">
+                        <button
+                          onClick={() => toggleSection('other')}
+                          className="w-full flex items-center justify-between p-3 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-gray-800">Other Pages (Blog, etc.)</span>
+                            <span className="text-sm text-gray-600">({groupedResults.other.length} pages with issues)</span>
+                          </div>
+                          <svg className={`w-5 h-5 text-gray-600 transition-transform ${expandedSections.other ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                        {expandedSections.other && (
+                          <div className="mt-2 space-y-2">
+                            {groupedResults.other.map((page, pageIdx) => (
+                              <PageIssueCard key={pageIdx} page={page} getStatusColor={getStatusColor} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {groupedResults.main_nav.length === 0 && groupedResults.services.length === 0 && 
+                     groupedResults.service_areas.length === 0 && groupedResults.other.length === 0 && (
                       <div className="text-center text-gray-500 py-8">
-                        Click a page above to view its issues
+                        No issues found on any pages!
                       </div>
                     )}
                   </div>
