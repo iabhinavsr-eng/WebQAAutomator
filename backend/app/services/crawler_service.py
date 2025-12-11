@@ -605,8 +605,8 @@ class CrawlerService:
                     
                     self.analyze_page(html, url)
                     
-                    # Check image sizes on first 15 pages to catch more large images
-                    if self.pages_crawled < 15:
+                    # Check image sizes on first 5 pages (efficient sampling)
+                    if self.pages_crawled < 5:
                         await self.check_image_sizes(session, html, url)
                     
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
