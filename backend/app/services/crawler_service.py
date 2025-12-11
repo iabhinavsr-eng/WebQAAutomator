@@ -449,7 +449,7 @@ class CrawlerService:
                 'details': f'{len(non_webp_images)} images not in WebP format: {", ".join(non_webp_images[:5])}'
             })
         
-        # Store images with alt tags for display
+        # Store images with alt tags for display - include image details in output
         images_with_alt = []
         for img in images:
             img_src = img.get('src', '')
@@ -459,7 +459,7 @@ class CrawlerService:
                     full_img_src = img_src
                 else:
                     full_img_src = urljoin(url, img_src)
-                images_with_alt.append({'src': full_img_src, 'alt': alt_text.strip()[:80]})
+                images_with_alt.append(f'{img_src.split("/")[-1][:25]}: "{alt_text.strip()[:40]}"')
         
         if images_with_alt:
             self.results.append({
@@ -468,7 +468,7 @@ class CrawlerService:
                 'status': CheckStatus.PASS,
                 'severity': Severity.LOW,
                 'page_url': url,
-                'details': f'{len(images_with_alt)} images have alt text'
+                'details': f'{len(images_with_alt)} images: {", ".join(images_with_alt[:3])}' + (f'... and {len(images_with_alt) - 3} more' if len(images_with_alt) > 3 else '')
             })
     
     async def check_sitemap(self, session: aiohttp.ClientSession):
@@ -605,8 +605,8 @@ class CrawlerService:
                     
                     self.analyze_page(html, url)
                     
-                    # Check image sizes on first 5 pages only to avoid slowdown
-                    if self.pages_crawled < 5:
+                    # Check image sizes on first 15 pages to catch more large images
+                    if self.pages_crawled < 15:
                         await self.check_image_sizes(session, html, url)
                     
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
