@@ -356,6 +356,120 @@ class CrawlerService:
                 'page_url': url,
                 'details': 'No structured data (schema.org) found'
             })
+        
+        # Store page meta info for display
+        title_text = title.string.strip() if title and title.string else 'Missing'
+        meta_desc_text = meta_desc.get('content', '').strip() if meta_desc else 'Missing'
+        self.results.append({
+            'category': CheckCategory.SEO,
+            'check_name': 'Page Meta Info',
+            'status': CheckStatus.PASS,
+            'severity': Severity.LOW,
+            'page_url': url,
+            'details': f'Title: {title_text[:100]} | Description: {meta_desc_text[:150]}'
+        })
+        
+        # Check for H4/H5 headings (unusual, may indicate heading hierarchy issues)
+        h4_tags = soup.find_all('h4')
+        h5_tags = soup.find_all('h5')
+        if h4_tags or h5_tags:
+            h4_count = len(h4_tags)
+            h5_count = len(h5_tags)
+            heading_info = []
+            if h4_count > 0:
+                heading_info.append(f'{h4_count} H4')
+            if h5_count > 0:
+                heading_info.append(f'{h5_count} H5')
+            self.results.append({
+                'category': CheckCategory.CONTENT,
+                'check_name': 'H4/H5 Headings Found',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'Page has {", ".join(heading_info)} tags - verify heading hierarchy is correct'
+            })
+        
+        # Check external links open in new tab
+        external_not_new_tab = []
+        internal_in_new_tab = []
+        for link in links:
+            href = link.get('href', '')
+            target = link.get('target', '')
+            link_text = link.get_text().strip()[:30]
+            
+            if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:') or href.startswith('tel:'):
+                continue
+            
+            full_url = urljoin(url, href)
+            parsed = urlparse(full_url)
+            is_external = parsed.netloc and parsed.netloc != self.domain
+            
+            if is_external and target != '_blank':
+                external_not_new_tab.append(f'{link_text} ({href[:50]})')
+            elif not is_external and target == '_blank':
+                internal_in_new_tab.append(f'{link_text} ({href[:50]})')
+        
+        if external_not_new_tab:
+            self.results.append({
+                'category': CheckCategory.DEVELOPMENT,
+                'check_name': 'External Link Not Opening in New Tab',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'{len(external_not_new_tab)} external links missing target="_blank": {", ".join(external_not_new_tab[:3])}'
+            })
+        
+        if internal_in_new_tab:
+            self.results.append({
+                'category': CheckCategory.DEVELOPMENT,
+                'check_name': 'Internal Link Opening in New Tab',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'{len(internal_in_new_tab)} internal links should open in same tab: {", ".join(internal_in_new_tab[:3])}'
+            })
+        
+        # Check image format (non-WebP)
+        non_webp_images = []
+        for img in images:
+            img_src = img.get('src', '')
+            if not img_src or img_src.startswith('data:'):
+                continue
+            img_src_lower = img_src.lower()
+            if any(ext in img_src_lower for ext in ['.jpg', '.jpeg', '.png', '.gif', '.bmp']):
+                non_webp_images.append(img_src.split('/')[-1][:40])
+        
+        if non_webp_images:
+            self.results.append({
+                'category': CheckCategory.PERFORMANCE,
+                'check_name': 'Non-WebP Images',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'{len(non_webp_images)} images not in WebP format: {", ".join(non_webp_images[:5])}'
+            })
+        
+        # Store images with alt tags for display
+        images_with_alt = []
+        for img in images:
+            img_src = img.get('src', '')
+            alt_text = img.get('alt', '')
+            if alt_text and alt_text.strip():
+                if img_src.startswith('http'):
+                    full_img_src = img_src
+                else:
+                    full_img_src = urljoin(url, img_src)
+                images_with_alt.append({'src': full_img_src, 'alt': alt_text.strip()[:80]})
+        
+        if images_with_alt:
+            self.results.append({
+                'category': CheckCategory.ACCESSIBILITY,
+                'check_name': 'Images With Alt Text',
+                'status': CheckStatus.PASS,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'{len(images_with_alt)} images have alt text'
+            })
     
     async def check_sitemap(self, session: aiohttp.ClientSession):
         """Check for sitemap.xml"""
@@ -414,6 +528,45 @@ class CrawlerService:
                 'details': 'No robots.txt found'
             })
     
+    async def check_image_sizes(self, session: aiohttp.ClientSession, html: str, page_url: str):
+        """Check image file sizes (>200KB is flagged)"""
+        soup = BeautifulSoup(html, 'html.parser')
+        images = soup.find_all('img', src=True)
+        large_images = []
+        
+        for img in images[:10]:  # Limit to first 10 images per page
+            img_src = img.get('src', '')
+            if not img_src or img_src.startswith('data:'):
+                continue
+            
+            try:
+                if img_src.startswith('http'):
+                    full_url = img_src
+                elif img_src.startswith('//'):
+                    full_url = 'https:' + img_src
+                else:
+                    full_url = urljoin(page_url, img_src)
+                
+                async with session.head(full_url, timeout=aiohttp.ClientTimeout(total=3)) as response:
+                    if response.status == 200:
+                        content_length = response.headers.get('Content-Length')
+                        if content_length:
+                            size_kb = int(content_length) / 1024
+                            if size_kb > 200:
+                                large_images.append(f'{img_src.split("/")[-1][:30]} ({size_kb:.0f}KB)')
+            except:
+                pass  # Skip on error
+        
+        if large_images:
+            self.results.append({
+                'category': CheckCategory.PERFORMANCE,
+                'check_name': 'Large Images (>200KB)',
+                'status': CheckStatus.WARNING,
+                'severity': Severity.MEDIUM,
+                'page_url': page_url,
+                'details': f'{len(large_images)} images over 200KB: {", ".join(large_images[:3])}'
+            })
+    
     async def crawl(self):
         """Main crawl method"""
         async with aiohttp.ClientSession() as session:
@@ -451,6 +604,11 @@ class CrawlerService:
                     self.page_metadata[url] = self.nav_service.classify_url(url)
                     
                     self.analyze_page(html, url)
+                    
+                    # Check image sizes on first 5 pages only to avoid slowdown
+                    if self.pages_crawled < 5:
+                        await self.check_image_sizes(session, html, url)
+                    
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
                 
                 self.pages_crawled += 1

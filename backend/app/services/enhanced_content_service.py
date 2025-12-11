@@ -139,12 +139,13 @@ class EnhancedContentService:
                 errors = json.loads(errors_text)
                 
                 if errors and len(errors) > 0:
+                    error_details = [f'"{e.get("word", "")}" -> "{e.get("correction", "")}"' for e in errors[:5]]
                     issues.append({
                         'page_url': url,
                         'issue_type': 'spelling_errors',
                         'errors': errors[:5],
                         'count': len(errors),
-                        'details': f'Found {len(errors)} spelling error(s): {", ".join([e.get("word", "unknown") for e in errors[:3]])}',
+                        'details': f'Found {len(errors)} spelling error(s): {", ".join(error_details)}',
                         'severity': 'medium'
                     })
                     
