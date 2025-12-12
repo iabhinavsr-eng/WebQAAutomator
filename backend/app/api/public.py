@@ -119,8 +119,13 @@ def public_scan(
     
     Uses ThreadPoolExecutor for non-blocking concurrent scans.
     """
+    # Normalize URL: strip whitespace and ensure no trailing space
+    clean_url = scan_request.url.strip()
+    if not clean_url.endswith('/'):
+        clean_url = clean_url + '/'
+    
     site = Site(
-        url=scan_request.url,
+        url=clean_url,
         owner_id=None
     )
     db.add(site)
