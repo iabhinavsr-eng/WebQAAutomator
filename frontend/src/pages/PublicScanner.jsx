@@ -123,7 +123,7 @@ function PublicScanner() {
 
   const getGradeColor = (score) => {
     if (score >= 90) return 'text-green-600'
-    if (score >= 80) return 'text-blue-600'
+    if (score >= 80) return 'text-orange-600'
     if (score >= 70) return 'text-yellow-600'
     if (score >= 60) return 'text-orange-600'
     return 'text-red-600'
@@ -238,7 +238,7 @@ function PublicScanner() {
               href={page.url} 
               target="_blank" 
               rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 text-sm underline block mb-4"
+              className="text-orange-600 hover:text-orange-800 text-sm underline block mb-4"
             >
               {page.url}
             </a>
@@ -272,7 +272,7 @@ function PublicScanner() {
                           <img 
                             src={issue.image_src} 
                             alt="Issue reference" 
-                            className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-blue-500 transition-colors"
+                            className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-orange-500 transition-colors"
                             onError={(e) => { e.target.style.display = 'none' }}
                           />
                         </a>
@@ -289,7 +289,7 @@ function PublicScanner() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600">
+    <div className="min-h-screen bg-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-8 text-white">
@@ -307,14 +307,14 @@ function PublicScanner() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="Enter website URL (e.g., https://example.com)"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-lg"
                   required
                 />
               </div>
               <button
                 type="submit"
                 disabled={scanning}
-                className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 text-lg font-semibold"
+                className="w-full bg-orange-600 text-white py-3 px-6 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50 text-lg font-semibold"
               >
                 {scanning ? 'Scanning... This may take 2-5 minutes' : 'Start Free QA Scan'}
               </button>
@@ -327,7 +327,7 @@ function PublicScanner() {
                 <h3 className="text-xl font-semibold mb-4">Scanning your website...</h3>
                 <div className="w-full bg-gray-200 rounded-full h-6 mb-4 overflow-hidden">
                   <div 
-                    className="bg-blue-600 h-6 rounded-full transition-all duration-500 ease-out flex items-center justify-center"
+                    className="bg-orange-600 h-6 rounded-full transition-all duration-500 ease-out flex items-center justify-center"
                     style={{ width: `${Math.max(progress, 5)}%` }}
                   >
                     <span className="text-white text-sm font-semibold">
@@ -356,7 +356,7 @@ function PublicScanner() {
                   
                   <div className="text-center p-4 bg-gray-50 rounded-lg">
                     <div className="text-sm text-gray-600 mb-1">Pages Scanned</div>
-                    <div className="text-4xl font-bold text-blue-600">{results.pages_scanned}</div>
+                    <div className="text-4xl font-bold text-orange-600">{results.pages_scanned}</div>
                   </div>
                   
                   <div className="text-center p-4 bg-gray-50 rounded-lg">
@@ -417,13 +417,13 @@ function PublicScanner() {
                       <div className="mb-6">
                         <button
                           onClick={() => toggleSection('main_nav')}
-                          className="w-full flex items-center justify-between p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                          className="w-full flex items-center justify-between p-3 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-blue-800">Main Pages</span>
-                            <span className="text-sm text-blue-600">({groupedResults.main_nav.length} pages with issues)</span>
+                            <span className="font-semibold text-orange-800">Main Pages</span>
+                            <span className="text-sm text-orange-600">({groupedResults.main_nav.length} pages with issues)</span>
                           </div>
-                          <svg className={`w-5 h-5 text-blue-600 transition-transform ${expandedSections.main_nav ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <svg className={`w-5 h-5 text-orange-600 transition-transform ${expandedSections.main_nav ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                           </svg>
                         </button>
@@ -529,7 +529,7 @@ function PublicScanner() {
                 </p>
                 <a
                   href="/login"
-                  className="inline-block bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700 transition-colors"
+                  className="inline-block bg-orange-600 text-white py-2 px-6 rounded-lg hover:bg-orange-700 transition-colors"
                 >
                   Create Free Account
                 </a>
