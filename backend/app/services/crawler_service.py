@@ -160,6 +160,31 @@ class CrawlerService:
                 'details': 'Page is missing meta description'
             })
         
+        # Check for robots meta tag (noindex, nofollow, nocrawl)
+        robots_meta = soup.find('meta', attrs={'name': 'robots'})
+        if robots_meta:
+            robots_content = robots_meta.get('content', '').lower()
+            directives = []
+            if 'noindex' in robots_content:
+                directives.append('noindex')
+            if 'nofollow' in robots_content:
+                directives.append('nofollow')
+            if 'none' in robots_content:
+                directives.append('none (blocks all)')
+            if 'noarchive' in robots_content:
+                directives.append('noarchive')
+            if 'nosnippet' in robots_content:
+                directives.append('nosnippet')
+            if directives:
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Robots Meta Tag Restrictions',
+                    'status': CheckStatus.WARNING,
+                    'severity': Severity.HIGH,
+                    'page_url': url,
+                    'details': f'Page has robots meta directives: {", ".join(directives)} | Full: {robots_content}'
+                })
+        
         h1_tags = soup.find_all('h1')
         if len(h1_tags) == 0:
             self.results.append({
