@@ -371,9 +371,33 @@ class CrawlerService:
                 'details': 'URL contains query parameters or special characters'
             })
         
-        # SEO: Check for schema markup
+        # SEO: Check for schema markup and display what's found
         schema_tags = soup.find_all('script', type='application/ld+json')
-        if not schema_tags and url == self.base_url:
+        if schema_tags:
+            import json
+            schema_types = []
+            for tag in schema_tags:
+                try:
+                    schema_data = json.loads(tag.string or '{}')
+                    if isinstance(schema_data, dict):
+                        schema_type = schema_data.get('@type', 'Unknown')
+                        schema_types.append(schema_type)
+                    elif isinstance(schema_data, list):
+                        for item in schema_data:
+                            if isinstance(item, dict):
+                                schema_types.append(item.get('@type', 'Unknown'))
+                except:
+                    pass
+            if schema_types:
+                self.results.append({
+                    'category': CheckCategory.SEO,
+                    'check_name': 'Schema Markup Found',
+                    'status': CheckStatus.PASS,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': f'Found {len(schema_types)} schema type(s): {", ".join(schema_types[:5])}'
+                })
+        elif url == self.base_url:
             self.results.append({
                 'category': CheckCategory.SEO,
                 'check_name': 'Missing Schema Markup',
@@ -381,6 +405,25 @@ class CrawlerService:
                 'severity': Severity.LOW,
                 'page_url': url,
                 'details': 'No structured data (schema.org) found'
+            })
+        
+        # Also check for Open Graph and Twitter meta tags
+        og_tags = soup.find_all('meta', property=lambda x: x and x.startswith('og:'))
+        twitter_tags = soup.find_all('meta', attrs={'name': lambda x: x and x.startswith('twitter:')})
+        meta_tags_info = []
+        if og_tags:
+            og_types = [tag.get('property', '') for tag in og_tags[:5]]
+            meta_tags_info.append(f'Open Graph ({len(og_tags)} tags)')
+        if twitter_tags:
+            meta_tags_info.append(f'Twitter Cards ({len(twitter_tags)} tags)')
+        if meta_tags_info:
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Social Meta Tags',
+                'status': CheckStatus.PASS,
+                'severity': Severity.LOW,
+                'page_url': url,
+                'details': f'Found: {", ".join(meta_tags_info)}'
             })
         
         # Store page meta info for display
@@ -475,8 +518,7 @@ class CrawlerService:
                 'details': f'{len(non_webp_images)} images not in WebP format: {", ".join(non_webp_images[:5])}'
             })
         
-        # Store images with alt tags for display - include image details in output
-        images_with_alt = []
+        # Store images with alt tags for display - create individual entries for each image
         for img in images:
             img_src = img.get('src', '')
             alt_text = img.get('alt', '')
@@ -485,17 +527,15 @@ class CrawlerService:
                     full_img_src = img_src
                 else:
                     full_img_src = urljoin(url, img_src)
-                images_with_alt.append(f'{img_src.split("/")[-1][:25]}: "{alt_text.strip()[:40]}"')
-        
-        if images_with_alt:
-            self.results.append({
-                'category': CheckCategory.ACCESSIBILITY,
-                'check_name': 'Images With Alt Text',
-                'status': CheckStatus.PASS,
-                'severity': Severity.LOW,
-                'page_url': url,
-                'details': f'{len(images_with_alt)} images: {", ".join(images_with_alt[:3])}' + (f'... and {len(images_with_alt) - 3} more' if len(images_with_alt) > 3 else '')
-            })
+                img_filename = img_src.split('/')[-1][:50] if img_src else 'unknown'
+                self.results.append({
+                    'category': CheckCategory.ACCESSIBILITY,
+                    'check_name': 'Image Alt Text',
+                    'status': CheckStatus.PASS,
+                    'severity': Severity.LOW,
+                    'page_url': url,
+                    'details': f'Image: {img_filename} | Alt: "{alt_text.strip()[:100]}"'
+                })
     
     async def check_sitemap(self, session: aiohttp.ClientSession):
         """Check for sitemap.xml"""
@@ -535,23 +575,44 @@ class CrawlerService:
         robots_url = f"{self.base_url}/robots.txt"
         try:
             async with session.get(robots_url, timeout=aiohttp.ClientTimeout(total=5)) as response:
-                if response.status != 200:
+                if response.status == 200:
+                    # Robots.txt found - report it
+                    content = await response.text()
+                    has_sitemap = 'sitemap' in content.lower()
+                    has_disallow = 'disallow' in content.lower()
+                    info = []
+                    if has_sitemap:
+                        info.append('includes sitemap reference')
+                    if has_disallow:
+                        info.append('has disallow rules')
+                    details = f'Robots.txt found at {robots_url}'
+                    if info:
+                        details += f' ({", ".join(info)})'
+                    self.results.append({
+                        'category': CheckCategory.SEO,
+                        'check_name': 'Robots.txt Found',
+                        'status': CheckStatus.PASS,
+                        'severity': Severity.LOW,
+                        'page_url': self.base_url,
+                        'details': details
+                    })
+                else:
                     self.results.append({
                         'category': CheckCategory.SEO,
                         'check_name': 'Missing Robots.txt',
                         'status': CheckStatus.WARNING,
                         'severity': Severity.LOW,
                         'page_url': self.base_url,
-                        'details': 'No robots.txt found'
+                        'details': f'No robots.txt found (HTTP {response.status})'
                     })
-        except:
+        except Exception as e:
             self.results.append({
                 'category': CheckCategory.SEO,
                 'check_name': 'Missing Robots.txt',
                 'status': CheckStatus.WARNING,
                 'severity': Severity.LOW,
                 'page_url': self.base_url,
-                'details': 'No robots.txt found'
+                'details': f'No robots.txt found (error: {str(e)[:50]})'
             })
     
     async def check_image_sizes(self, session: aiohttp.ClientSession, html: str, page_url: str):
