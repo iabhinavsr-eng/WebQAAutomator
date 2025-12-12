@@ -91,6 +91,27 @@ class CrawlerService:
             })
             return None, []
     
+    def is_url_trap(self, url: str) -> bool:
+        """Detect infinite URL loops (e.g., /cart/cart/cart/...)"""
+        parsed = urlparse(url)
+        path = parsed.path
+        
+        # Check for repeating path segments
+        segments = [s for s in path.split('/') if s]
+        if len(segments) > 5:
+            # Check if any segment repeats more than 2 times
+            from collections import Counter
+            segment_counts = Counter(segments)
+            for segment, count in segment_counts.items():
+                if count > 2:
+                    return True
+        
+        # Check URL length (trap URLs tend to get very long)
+        if len(url) > 300:
+            return True
+        
+        return False
+    
     def extract_links(self, html: str, base_url: str) -> List[str]:
         """Extract all links from HTML"""
         soup = BeautifulSoup(html, 'html.parser')
@@ -103,6 +124,11 @@ class CrawlerService:
             parsed = urlparse(full_url)
             if parsed.netloc == self.domain and parsed.scheme in ['http', 'https']:
                 clean_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+                
+                # Skip URL traps (infinite loops)
+                if self.is_url_trap(clean_url):
+                    continue
+                    
                 if clean_url not in self.visited_urls:
                     links.append(clean_url)
         
