@@ -289,36 +289,64 @@ function PublicScanner() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-900">
+    <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-8 text-white">
-            <h1 className="text-4xl font-bold mb-2">WebQA Automator</h1>
-            <p className="text-xl">Free Website Quality Analysis</p>
-            <p className="text-sm mt-2 opacity-90">Test any website for SEO, Accessibility, Performance & more!</p>
+          <div className="text-center mb-10 text-white">
+            <div className="flex justify-center mb-6">
+              <img 
+                src="/webware-logo.png" 
+                alt="Webware.ai" 
+                className="h-16 object-contain"
+              />
+            </div>
+            <h1 className="text-5xl font-bold mb-3 bg-gradient-to-r from-orange-400 to-orange-600 bg-clip-text text-transparent">
+              WebQA Automator
+            </h1>
+            <p className="text-xl text-gray-300">Automated Website Quality Analysis</p>
+            <p className="text-sm mt-3 text-gray-400">Powered by AI | Test any website for SEO, Accessibility, Performance & more</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-xl p-8 mb-6">
-            <h2 className="text-2xl font-semibold mb-4">Scan a Website</h2>
-            <form onSubmit={handleScan} className="space-y-4">
-              <div>
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 mb-6 border border-gray-200">
+            <h2 className="text-2xl font-semibold mb-6 text-gray-800 flex items-center gap-3">
+              <svg className="w-7 h-7 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              Scan a Website
+            </h2>
+            <form onSubmit={handleScan} className="space-y-5">
+              <div className="relative">
                 <input
                   type="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="Enter website URL (e.g., https://example.com)"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-lg"
+                  className="w-full px-5 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-lg transition-all duration-200"
                   required
                 />
               </div>
               <button
                 type="submit"
                 disabled={scanning}
-                className="w-full bg-orange-600 text-white py-3 px-6 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50 text-lg font-semibold"
+                className="w-full bg-gradient-to-r from-orange-500 to-orange-600 text-white py-4 px-6 rounded-xl hover:from-orange-600 hover:to-orange-700 transition-all duration-200 disabled:opacity-50 text-lg font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
               >
-                {scanning ? 'Scanning... This may take 2-5 minutes' : 'Start Free QA Scan'}
+                {scanning ? 'Scanning... This may take 2-3 minutes' : 'Start Free QA Scan'}
               </button>
             </form>
+            <div className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-gray-500">
+              <span className="flex items-center gap-1">
+                <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/></svg>
+                34+ Quality Checks
+              </span>
+              <span className="flex items-center gap-1">
+                <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/></svg>
+                Up to 100 Pages
+              </span>
+              <span className="flex items-center gap-1">
+                <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/></svg>
+                PDF Report
+              </span>
+            </div>
           </div>
 
           {scanning && (
