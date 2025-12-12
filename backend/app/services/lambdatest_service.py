@@ -63,7 +63,7 @@ class LambdaTestService:
                 ]
             }
             
-            async with httpx.AsyncClient(timeout=timeout) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                 response = await client.post(
                     self.BASE_URL,
                     json=payload,
@@ -168,7 +168,7 @@ class LambdaTestService:
                 ]
             }
             
-            async with httpx.AsyncClient(timeout=timeout) as client:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                 response = await client.post(
                     self.BASE_URL,
                     json=payload,
