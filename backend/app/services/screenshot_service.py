@@ -11,8 +11,9 @@ from .lambdatest_service import lambdatest_service
 
 logger = logging.getLogger(__name__)
 
-SCREENSHOTS_DIR = Path(__file__).resolve().parent.parent.parent / "screenshots"
-SCREENSHOTS_DIR.mkdir(exist_ok=True)
+SCREENSHOTS_DIR = Path("/home/runner/workspace/backend/screenshots")
+SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+logger.info(f"Screenshots directory: {SCREENSHOTS_DIR}")
 
 async def capture_all_screenshots(url: str, timeout: int = 45) -> List[Dict]:
     """
