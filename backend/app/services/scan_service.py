@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import OperationalError
 from sqlalchemy import text
 from ..core.database import SessionLocal
-from ..models.site import Site, Scan, AuditResult, SiteStatus
+from ..models.site import Site, Scan, AuditResult, SiteStatus, VisualAsset
 from .crawler_service import CrawlerService
 from .accessibility_service import AccessibilityService
 from .performance_service import PerformanceService
+from .screenshot_service import capture_all_screenshots
 import logging
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,14 @@ def run_full_scan(site_id: int, max_pages: int = 400):
         performance_service = PerformanceService()
         performance_score = performance_service.check_url(site_url)
         
+        logger.info(f"Capturing screenshots for site {site_id}")
+        try:
+            screenshot_results = asyncio.run(capture_all_screenshots(site_url, timeout=45))
+            logger.info(f"Captured {len(screenshot_results)} screenshots for site {site_id}")
+        except Exception as e:
+            logger.error(f"Screenshot capture failed for site {site_id}: {e}")
+            screenshot_results = []
+        
         db = get_db_with_retry()
         if not db:
             logger.error(f"Could not reconnect to database after crawl for scan {site_id}")
@@ -182,6 +191,17 @@ def run_full_scan(site_id: int, max_pages: int = 400):
                 image_src=result.get('image_src')
             )
             db.add(audit_result)
+        
+        for ss in screenshot_results:
+            visual_asset = VisualAsset(
+                scan_id=scan.id,
+                page_url=ss.get('page_url', site_url),
+                asset_type=ss.get('asset_type', 'screenshot'),
+                viewport=ss.get('viewport', 'unknown'),
+                file_path=ss.get('file_path'),
+                analysis_result=f"browser:{ss.get('browser', 'Unknown')}|platform:{ss.get('platform', 'Unknown')}|source:{ss.get('source', 'unknown')}"
+            )
+            db.add(visual_asset)
         
         scan.pages_scanned = pages_crawled
         scan.development_score = development_score

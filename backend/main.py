@@ -91,6 +91,12 @@ async def serve_root():
     """Root path - returns cached HTML instantly for fast health checks"""
     return HTMLResponse(content=get_cached_index_html(), status_code=200)
 
+# Mount screenshots directory for serving captured screenshots
+SCREENSHOTS_PATH = Path(__file__).resolve().parent / "screenshots"
+SCREENSHOTS_PATH.mkdir(exist_ok=True)
+logging.info(f"Mounting screenshots from {SCREENSHOTS_PATH}")
+app.mount("/screenshots", StaticFiles(directory=str(SCREENSHOTS_PATH)), name="screenshots")
+
 # Mount static files for production (built frontend)
 if FRONTEND_DIST_PATH.exists():
     logging.info(f"Mounting static assets from {FRONTEND_DIST_PATH / 'assets'}")

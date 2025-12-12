@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from urllib.parse import urlparse
 from ..core.database import get_db
-from ..models.site import Site, Scan, SiteStatus
+from ..models.site import Site, Scan, SiteStatus, VisualAsset
 from .schemas import ScanRequest, ScanResponse
 from ..services.scan_service import submit_scan, get_queue_status
 import logging
@@ -228,6 +228,33 @@ def get_public_results(
     # Group results by navigation structure
     grouped_results = group_results_by_navigation(audit_results, site.url)
     
+    visual_assets = db.query(VisualAsset).filter(VisualAsset.scan_id == scan.id).all()
+    screenshots = []
+    for asset in visual_assets:
+        browser = "Unknown"
+        platform = "Unknown"
+        source = "unknown"
+        if asset.analysis_result:
+            parts = asset.analysis_result.split('|')
+            for part in parts:
+                if part.startswith('browser:'):
+                    browser = part.replace('browser:', '')
+                elif part.startswith('platform:'):
+                    platform = part.replace('platform:', '')
+                elif part.startswith('source:'):
+                    source = part.replace('source:', '')
+        
+        screenshots.append({
+            "id": asset.id,
+            "viewport": asset.viewport,
+            "browser": browser,
+            "platform": platform,
+            "source": source,
+            "url": asset.file_path,
+            "page_url": asset.page_url,
+            "asset_type": asset.asset_type
+        })
+    
     return JSONResponse(content={
         "status": "completed",
         "id": scan.id,
@@ -244,5 +271,6 @@ def get_public_results(
         "pages_scanned": scan.pages_scanned,
         "issues_found": scan.issues_found,
         "audit_results": audit_results,
-        "grouped_results": grouped_results
+        "grouped_results": grouped_results,
+        "screenshots": screenshots
     }, headers=no_cache_headers)
