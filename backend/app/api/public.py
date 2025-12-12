@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from urllib.parse import urlparse
 from ..core.database import get_db
@@ -153,30 +154,36 @@ def get_public_results(
     db: Session = Depends(get_db)
 ):
     """Get scan results without authentication"""
+    no_cache_headers = {
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    }
+    
     site = db.query(Site).filter(Site.id == site_id).first()
     if not site:
         raise HTTPException(status_code=404, detail="Scan not found")
     
     if site.status == SiteStatus.FAILED:
-        return {
+        return JSONResponse(content={
             "status": "failed",
             "overall_score": -1,
             "pages_scanned": 0,
             "issues_found": 0
-        }
+        }, headers=no_cache_headers)
     
     if site.status == SiteStatus.SCANNING:
-        return {
+        return JSONResponse(content={
             "status": "scanning",
             "overall_score": 0,
             "pages_scanned": 0,
             "issues_found": 0
-        }
+        }, headers=no_cache_headers)
     
     scans = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).all()
     
     if not scans or len(scans) == 0:
-        return {
+        return JSONResponse(content={
             "status": "completed",
             "id": 0,
             "site_id": site_id,
@@ -192,7 +199,7 @@ def get_public_results(
             "pages_scanned": 0,
             "issues_found": 0,
             "audit_results": []
-        }
+        }, headers=no_cache_headers)
     
     scan = scans[0]
     
@@ -216,7 +223,7 @@ def get_public_results(
     # Group results by navigation structure
     grouped_results = group_results_by_navigation(audit_results, site.url)
     
-    return {
+    return JSONResponse(content={
         "status": "completed",
         "id": scan.id,
         "site_id": scan.site_id,
@@ -233,4 +240,4 @@ def get_public_results(
         "issues_found": scan.issues_found,
         "audit_results": audit_results,
         "grouped_results": grouped_results
-    }
+    }, headers=no_cache_headers)
