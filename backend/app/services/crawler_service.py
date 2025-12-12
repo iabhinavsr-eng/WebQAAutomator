@@ -729,31 +729,28 @@ class CrawlerService:
             
             # After crawling, run AI analysis on alt text quality (with timeout)
             try:
-                await asyncio.wait_for(self.analyze_alt_text_quality(homepage_html), timeout=45)
+                await asyncio.wait_for(self.analyze_alt_text_quality(homepage_html), timeout=15)
             except asyncio.TimeoutError:
                 print("Alt text analysis timed out, skipping...")
             
-            # After crawling, run Phase 2 analyses (with timeout)
+            # After crawling, run Phase 2-5 analyses with aggressive timeouts for 3-min SLA
             try:
-                await asyncio.wait_for(self.analyze_phase2_checks(), timeout=60)
+                await asyncio.wait_for(self.analyze_phase2_checks(), timeout=20)
             except asyncio.TimeoutError:
                 print("Phase 2 checks timed out, skipping...")
             
-            # After crawling, run Phase 3 visual tests (with timeout)
-            try:
-                await asyncio.wait_for(self.analyze_phase3_checks(homepage_html), timeout=90)
-            except asyncio.TimeoutError:
-                print("Phase 3 visual tests timed out, skipping...")
+            # Skip Phase 3 visual tests for speed (most expensive phase)
+            # Visual tests can be added back as optional premium feature
             
             # After crawling, run Phase 4 form tests (with timeout)
             try:
-                await asyncio.wait_for(self.analyze_phase4_checks(), timeout=30)
+                await asyncio.wait_for(self.analyze_phase4_checks(), timeout=15)
             except asyncio.TimeoutError:
                 print("Phase 4 form tests timed out, skipping...")
             
             # After crawling, run Phase 5 enhanced checks (with timeout)
             try:
-                await asyncio.wait_for(self.analyze_phase5_checks(homepage_html), timeout=60)
+                await asyncio.wait_for(self.analyze_phase5_checks(homepage_html), timeout=20)
             except asyncio.TimeoutError:
                 print("Phase 5 enhanced checks timed out, skipping...")
     
@@ -807,7 +804,7 @@ class CrawlerService:
         
         try:
             # Limit to 20 pages for brand/tracking checks to avoid timeout
-            sample_pages = self.pages_data[:20]
+            sample_pages = self.pages_data[:10]
             print(f"Running Phase 2 automated checks on {len(sample_pages)} sample pages (out of {len(self.pages_data)} total)...")
             
             # Initialize services
@@ -1011,7 +1008,7 @@ class CrawlerService:
             form_service = FormTestingService()
             
             # Test forms on first 3 pages
-            sample_pages = self.pages_data[:3]
+            sample_pages = self.pages_data[:2]
             
             for page_data in sample_pages:
                 url = page_data['url']
@@ -1105,7 +1102,7 @@ class CrawlerService:
             
             playwright_service = None
             
-            for i, page_data in enumerate(self.pages_data[:3]):
+            for i, page_data in enumerate(self.pages_data[:2]):
                 url = page_data['url']
                 html = page_data['html']
                 is_homepage = (url == self.base_url)
