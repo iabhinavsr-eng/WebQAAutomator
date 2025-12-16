@@ -1,0 +1,87 @@
+Your task is to refactor the image SEO and accessibility checks to reduce false positives and implement intelligent classification logic.
+OBJECTIVE
+Replace the current “missing ALT text / bad image filename” checks with context-aware logic that correctly distinguishes between decorative and content images.
+STEP 1: IMAGE CLASSIFICATION (MANDATORY)
+For every detected image, classify it using the following attributes:
+image.type
+"decorative_background" → if image is applied via CSS background-image
+"inline_image" → if image is an <img> element
+image.intent
+Classify intent based on DOM context:
+"decorative" if image is located in:
+hero sections
+banners
+UI mockups
+animation containers
+layout-only wrappers
+"content" if image appears inside:
+article body
+service descriptions
+product sections
+blog posts
+portfolio/gallery items
+image.semantic_role
+"decorative" if <img> has:
+alt=""
+role="presentation"
+aria-hidden="true"
+"informational" otherwise
+STEP 2: ALT TEXT VALIDATION LOGIC
+PASS conditions (do not warn or fail):
+image.type = "decorative_background"
+OR image.intent = "decorative"
+OR image.semantic_role = "decorative"
+FAIL condition (HIGH severity):
+image.type = "inline_image"
+AND image.intent = "content"
+AND alt attribute is missing or empty
+Fail message:
+“Missing ALT text on a content image that conveys information. Add a descriptive alt attribute for accessibility.”
+STEP 3: IMAGE FILENAME SEO LOGIC (LOW PRIORITY)
+Detect filename type:
+Mark filename as "system_generated" if it:
+is numeric-only
+appears hash-based
+is CMS/CDN generated
+includes long ID strings
+WARN condition (LOW severity):
+image.intent = "content"
+AND filename.type = "system_generated"
+Warning message:
+“Image filename is system-generated. If this image is search-relevant, a descriptive filename may improve image discoverability.”
+IGNORE filenames entirely if:
+image.intent = "decorative"
+STEP 4: SEO OPPORTUNITY SCORING (OPTIONAL BUT RECOMMENDED)
+Assign an SEO relevance score per image:
++3 → content intent
++2 → appears inside body content
++1 → has caption or nearby descriptive text
++3 → matches page service/product/location keywords
+If total score < 5:
+suppress filename and ALT SEO warnings
+STEP 5: OUTPUT REQUIREMENTS
+Do NOT show errors for decorative images
+Replace hard errors with informational messages when appropriate
+Severity levels must be: PASS, INFO, WARN, FAIL
+Output must clearly state why an image passed or was ignored
+Example acceptable output:
+“Decorative UI image detected. ALT text and filename optimization are not required.”
+STEP 6: ENGINEERING REQUIREMENTS
+Do not modify UI
+Do not rebuild crawler logic
+Add unit tests for:
+decorative background images
+hero UI mockups
+content images missing ALT
+content images with system filenames
+Ensure backward compatibility with existing QA results
+FINAL DELIVERABLE
+Return:
+Updated image QA logic
+Pseudocode or actual implementation (depending on codebase)
+Unit test cases
+A brief explanation of how false positives were reduced
+CONSTRAINTS
+Follow WCAG accessibility standards
+Avoid keyword-stuffed alt text recommendations
+Prefer intelligent classification over rigid rules

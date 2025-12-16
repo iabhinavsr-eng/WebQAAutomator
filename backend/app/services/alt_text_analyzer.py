@@ -2,6 +2,7 @@ import os
 from openai import OpenAI
 from typing import Dict, List, Optional
 from bs4 import BeautifulSoup
+from .image_classifier import ImageClassification, ImageIntent, FilenameType
 
 class AltTextAnalyzer:
     def __init__(self):
@@ -59,7 +60,7 @@ class AltTextAnalyzer:
             self.business_context = "Unknown business type"
             return self.business_context
     
-    def analyze_alt_text_quality(self, alt_text: str, image_src: str, page_context: str = "") -> Dict:
+    def analyze_alt_text_quality(self, alt_text: str, image_src: str, page_context: str = "", classification: Optional[ImageClassification] = None) -> Dict:
         """
         Analyze the quality of alt text and provide recommendations
         
@@ -68,15 +69,26 @@ class AltTextAnalyzer:
             'is_poor_quality': bool,
             'reason': str,
             'recommendation': str,
-            'severity': str
+            'severity': str,
+            'status': str  # PASS, INFO, WARN, FAIL
         }
         """
+        if classification and classification.skip_alt_check:
+            return {
+                'is_poor_quality': False,
+                'reason': classification.classification_reason,
+                'recommendation': '',
+                'severity': 'none',
+                'status': 'PASS'
+            }
+        
         if not alt_text or alt_text.strip() == '':
             return {
                 'is_poor_quality': True,
-                'reason': 'Missing alt text',
-                'recommendation': 'Add descriptive alt text',
-                'severity': 'medium'
+                'reason': 'Missing ALT text on a content image that conveys information',
+                'recommendation': 'Add a descriptive alt attribute for accessibility',
+                'severity': 'high',
+                'status': 'FAIL'
             }
         
         alt_lower = alt_text.lower().strip()
@@ -97,7 +109,8 @@ class AltTextAnalyzer:
                 'is_poor_quality': True,
                 'reason': f'Generic/non-descriptive alt text: "{alt_text}"',
                 'recommendation': self._get_ai_recommendation(alt_text, image_src, 'filename or generic text'),
-                'severity': 'medium'
+                'severity': 'medium',
+                'status': 'WARN'
             }
         
         if is_generic and not self.business_context:
@@ -105,7 +118,8 @@ class AltTextAnalyzer:
                 'is_poor_quality': True,
                 'reason': f'Generic alt text: "{alt_text}"',
                 'recommendation': 'Use more descriptive, specific alt text that describes what the image shows',
-                'severity': 'low'
+                'severity': 'low',
+                'status': 'INFO'
             }
         
         if is_generic and self.business_context:
@@ -113,7 +127,8 @@ class AltTextAnalyzer:
                 'is_poor_quality': True,
                 'reason': f'Generic alt text that could be more SEO-optimized: "{alt_text}"',
                 'recommendation': self._get_ai_recommendation(alt_text, image_src, 'generic'),
-                'severity': 'medium'
+                'severity': 'medium',
+                'status': 'WARN'
             }
         
         if self.business_context and len(alt_text.strip()) > 10:
@@ -125,7 +140,8 @@ class AltTextAnalyzer:
             'is_poor_quality': False,
             'reason': 'Alt text appears appropriate',
             'recommendation': '',
-            'severity': 'none'
+            'severity': 'none',
+            'status': 'PASS'
         }
     
     def _get_ai_recommendation(self, current_alt: str, image_src: str, issue_type: str) -> str:
@@ -173,7 +189,7 @@ Provide only the suggested alt text, nothing else."""
     def _check_relevance_with_ai(self, alt_text: str, image_src: str) -> Dict:
         """Use AI to check if alt text is relevant to the business context"""
         if not self.business_context:
-            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none'}
+            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none', 'status': 'PASS'}
         
         try:
             prompt = f"""Business Context: {self.business_context}
@@ -214,29 +230,32 @@ If POOR or IMPROVE, also provide a brief reason (one sentence) and a better sugg
                     'is_poor_quality': True,
                     'reason': f'Alt text could be more relevant: "{alt_text}" - {reason}',
                     'recommendation': suggestion,
-                    'severity': 'low' if result.startswith('IMPROVE') else 'medium'
+                    'severity': 'low' if result.startswith('IMPROVE') else 'medium',
+                    'status': 'INFO' if result.startswith('IMPROVE') else 'WARN'
                 }
             
-            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none'}
+            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none', 'status': 'PASS'}
         except Exception as e:
             print(f"Error checking relevance: {e}")
-            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none'}
+            return {'is_poor_quality': False, 'reason': '', 'recommendation': '', 'severity': 'none', 'status': 'PASS'}
     
     def batch_analyze_images(self, images_data: List[Dict]) -> List[Dict]:
         """
         Analyze multiple images for alt text quality
         
-        images_data: List of dicts with keys: alt_text, src, page_url
+        images_data: List of dicts with keys: alt_text, src, page_url, classification (optional)
         
         Returns: List of issues found
         """
         issues = []
         
         for img_data in images_data:
+            classification = img_data.get('classification')
             analysis = self.analyze_alt_text_quality(
                 img_data.get('alt_text', ''),
                 img_data.get('src', ''),
-                img_data.get('page_context', '')
+                img_data.get('page_context', ''),
+                classification
             )
             
             if analysis['is_poor_quality']:
@@ -246,7 +265,8 @@ If POOR or IMPROVE, also provide a brief reason (one sentence) and a better sugg
                     'page_url': img_data.get('page_url', ''),
                     'reason': analysis['reason'],
                     'recommendation': analysis['recommendation'],
-                    'severity': analysis['severity']
+                    'severity': analysis['severity'],
+                    'status': analysis.get('status', 'WARN')
                 })
         
         return issues

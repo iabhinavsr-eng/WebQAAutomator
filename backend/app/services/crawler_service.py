@@ -9,6 +9,7 @@ from .ai_utils import AIUtilsService
 from .brand_consistency_service import BrandConsistencyService
 from .tracking_validation_service import TrackingValidationService
 from .navigation_service import NavigationService
+from .image_classifier import ImageClassifier, ImageIntent, SemanticRole, FilenameType
 
 class CrawlerService:
     def __init__(self, base_url: str, max_pages: int = 400):
@@ -23,6 +24,7 @@ class CrawlerService:
         self.pages_data: List[Dict] = []
         self.nav_service = NavigationService(base_url)
         self.page_metadata: Dict[str, Dict] = {}
+        self.image_classifier = ImageClassifier()
         
         parsed = urlparse(self.base_url)
         self.domain = parsed.netloc
@@ -206,39 +208,16 @@ class CrawlerService:
             })
         
         images = soup.find_all('img')
+        page_text = soup.get_text()[:500]
+        
         for img in images:
             img_src = img.get('src', '')
             
-            # Skip tracking pixels and external social media images
             skip_domains = ['facebook.com', 'fbcdn.net', 'twitter.com', 'linkedin.com', 
                           'google-analytics.com', 'doubleclick.net', 'googletagmanager.com']
             if any(domain in img_src for domain in skip_domains):
                 continue
             
-            # Skip decorative icons (Font Awesome, icons, aria-hidden, role=presentation)
-            img_class = img.get('class', [])
-            if isinstance(img_class, list):
-                img_class_str = ' '.join(img_class)
-            else:
-                img_class_str = str(img_class)
-            
-            is_decorative_icon = (
-                # Font Awesome icons
-                any(fa in img_class_str.lower() for fa in ['fa-', 'fas', 'far', 'fab', 'fal', 'fad']) or
-                # Icon classes
-                'icon' in img_class_str.lower() or
-                # Aria hidden (decorative)
-                img.get('aria-hidden') == 'true' or
-                # Role presentation (decorative)
-                img.get('role') == 'presentation' or
-                # SVG icons embedded as img
-                (img_src and '.svg' in img_src and any(keyword in img_src.lower() for keyword in ['icon', 'sprite']))
-            )
-            
-            if is_decorative_icon:
-                continue
-            
-            # Get full image URL
             if img_src:
                 if img_src.startswith('http'):
                     full_img_src = img_src
@@ -247,24 +226,49 @@ class CrawlerService:
             else:
                 full_img_src = 'Image with no src attribute'
             
-            # Check if alt attribute exists and has content
+            classification = self.image_classifier.classify_image(img, page_text)
+            
             alt_text = img.get('alt')
-            if alt_text is None or alt_text.strip() == '':
-                self.results.append({
-                    'category': CheckCategory.ACCESSIBILITY,
-                    'check_name': 'Missing Alt Text',
-                    'status': CheckStatus.FAIL,
-                    'severity': Severity.MEDIUM,
-                    'page_url': url,
-                    'details': f'Image missing alt text: {full_img_src}'
-                })
+            
+            if classification.skip_alt_check:
+                if alt_text is None or alt_text.strip() == '':
+                    self.results.append({
+                        'category': CheckCategory.ACCESSIBILITY,
+                        'check_name': 'Decorative Image (No Alt Required)',
+                        'status': CheckStatus.PASS,
+                        'severity': Severity.LOW,
+                        'page_url': url,
+                        'details': f'{classification.classification_reason} Image: {full_img_src.split("/")[-1][:50]}'
+                    })
             else:
-                # Collect images with alt text for AI analysis later
-                self.images_to_analyze.append({
-                    'alt_text': alt_text,
-                    'src': full_img_src,
-                    'page_url': url
-                })
+                if alt_text is None or alt_text.strip() == '':
+                    self.results.append({
+                        'category': CheckCategory.ACCESSIBILITY,
+                        'check_name': 'Missing Alt Text',
+                        'status': CheckStatus.FAIL,
+                        'severity': Severity.HIGH,
+                        'page_url': url,
+                        'details': f'Missing ALT text on a content image that conveys information. Add a descriptive alt attribute for accessibility. Image: {full_img_src}'
+                    })
+                else:
+                    self.images_to_analyze.append({
+                        'alt_text': alt_text,
+                        'src': full_img_src,
+                        'page_url': url,
+                        'classification': classification
+                    })
+            
+            if not classification.skip_filename_check and classification.filename_type == FilenameType.SYSTEM_GENERATED:
+                if classification.intent == ImageIntent.CONTENT:
+                    img_filename = img_src.split('/')[-1][:50] if img_src else 'unknown'
+                    self.results.append({
+                        'category': CheckCategory.SEO,
+                        'check_name': 'System-Generated Image Filename',
+                        'status': CheckStatus.WARNING,
+                        'severity': Severity.LOW,
+                        'page_url': url,
+                        'details': f'Image filename is system-generated ({img_filename}). If this image is search-relevant, a descriptive filename may improve image discoverability.'
+                    })
         
         scripts = soup.find_all('script', src=True)
         for script in scripts:
@@ -543,24 +547,26 @@ class CrawlerService:
                 'details': f'{len(non_webp_images)} images not in WebP format: {", ".join(non_webp_images[:5])}'
             })
         
-        # Store images with alt tags for display - create individual entries for each image
+        # Store images with alt tags for display - only show content images
         for img in images:
             img_src = img.get('src', '')
             alt_text = img.get('alt', '')
             if alt_text and alt_text.strip():
-                if img_src.startswith('http'):
-                    full_img_src = img_src
-                else:
-                    full_img_src = urljoin(url, img_src)
-                img_filename = img_src.split('/')[-1][:50] if img_src else 'unknown'
-                self.results.append({
-                    'category': CheckCategory.ACCESSIBILITY,
-                    'check_name': 'Image Alt Text',
-                    'status': CheckStatus.PASS,
-                    'severity': Severity.LOW,
-                    'page_url': url,
-                    'details': f'Image: {img_filename} | Alt: "{alt_text.strip()[:100]}"'
-                })
+                classification = self.image_classifier.classify_image(img, page_text)
+                if classification.intent == ImageIntent.CONTENT:
+                    if img_src.startswith('http'):
+                        full_img_src = img_src
+                    else:
+                        full_img_src = urljoin(url, img_src)
+                    img_filename = img_src.split('/')[-1][:50] if img_src else 'unknown'
+                    self.results.append({
+                        'category': CheckCategory.ACCESSIBILITY,
+                        'check_name': 'Image Alt Text',
+                        'status': CheckStatus.PASS,
+                        'severity': Severity.LOW,
+                        'page_url': url,
+                        'details': f'Image: {img_filename} | Alt: "{alt_text.strip()[:100]}" | SEO Score: {classification.seo_score}/10'
+                    })
     
     async def check_sitemap(self, session: aiohttp.ClientSession):
         """Check for sitemap.xml"""
