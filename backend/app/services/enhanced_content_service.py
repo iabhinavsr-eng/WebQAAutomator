@@ -86,7 +86,7 @@ class EnhancedContentService:
     
     async def check_spelling(self, html: str, url: str) -> List[Dict]:
         """
-        AI-powered spell checking for page content
+        AI-powered spell checking for page content with reduced false positives
         """
         issues = []
         soup = BeautifulSoup(html, 'html.parser')
@@ -95,18 +95,21 @@ class EnhancedContentService:
             script.decompose()
         
         content_elements = []
-        for tag in soup.find_all(['h1', 'h2', 'h3', 'h6', 'p', 'li', 'span', 'div']):
+        for tag in soup.find_all(['h1', 'h2', 'h3', 'h6', 'p', 'li']):
             text = tag.get_text(strip=True)
-            if text and len(text) > 10 and len(text) < 500:
-                content_elements.append(text)
+            if text and len(text) > 20 and len(text) < 400:
+                if not any(char in text for char in ['@', 'http', 'www.', '.com']):
+                    content_elements.append(text)
         
-        if len(content_elements) > 20:
-            content_elements = content_elements[:20]
+        if len(content_elements) > 15:
+            content_elements = content_elements[:15]
         
         if not content_elements:
             return issues
         
         sample_text = '\n'.join(content_elements[:10])
+        
+        skip_words = {'llc', 'inc', 'hvac', 'seo', 'crm', 'roi', 'diy', 'faq', 'faqs'}
         
         try:
             from openai import OpenAI
@@ -121,32 +124,67 @@ class EnhancedContentService:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are a professional spell checker. Identify spelling errors in the provided text. Return ONLY a JSON array of errors with format: [{\"word\": \"misspelled\", \"correction\": \"corrected\", \"context\": \"sentence\"}]. If no errors, return []."
+                        "content": """You are a strict spell checker for website content. 
+                        
+RULES:
+1. ONLY flag clear, obvious spelling mistakes
+2. DO NOT flag: proper nouns, brand names, company names, product names, abbreviations, technical terms, place names
+3. DO NOT flag: words that are correctly spelled but unusual (e.g., "Hassel" is a valid surname)
+4. DO NOT flag: intentional stylizations or industry jargon
+5. ONLY flag words that are definitively misspelled in any context
+
+Return ONLY a JSON array with format: [{"word": "misspelled", "correction": "corrected", "context": "short phrase"}]
+If no CLEAR errors, return []. When in doubt, do NOT flag it."""
                     },
                     {
                         "role": "user",
                         "content": sample_text
                     }
                 ],
-                temperature=0.3,
-                max_tokens=500
+                temperature=0.1,
+                max_tokens=400
             )
             
             import json
-            errors_text = response.choices[0].message.content.strip()
+            content = response.choices[0].message.content
+            if not content:
+                return issues
+            errors_text = content.strip()
+            
+            if errors_text.startswith('```'):
+                errors_text = re.sub(r'^```(?:json)?\n?', '', errors_text)
+                errors_text = re.sub(r'\n?```$', '', errors_text)
             
             if errors_text.startswith('[') and errors_text.endswith(']'):
                 errors = json.loads(errors_text)
                 
-                if errors and len(errors) > 0:
-                    error_details = [f'"{e.get("word", "")}" -> "{e.get("correction", "")}"' for e in errors[:5]]
+                filtered_errors = []
+                common_misspellings = ['teh', 'hte', 'nad', 'adn', 'taht', 'thier', 'recieve', 'definately', 'seperate', 'occured', 'accomodate', 'wierd', 'beleive', 'suprise', 'untill', 'begining', 'occurance', 'necesary', 'grammer']
+                for error in errors:
+                    word = error.get('word', '')
+                    word_lower = word.lower()
+                    if word_lower in skip_words:
+                        continue
+                    if len(word) < 3:
+                        continue
+                    if word.isupper() and len(word) <= 5:
+                        continue
+                    if word[0].isupper() and any(c.isupper() for c in word[1:]):
+                        continue
+                    if word[0].isupper() and word_lower not in common_misspellings:
+                        continue
+                    filtered_errors.append(error)
+                
+                if filtered_errors and len(filtered_errors) > 0:
+                    error_details = [f'"{e.get("word", "")}" -> "{e.get("correction", "")}"' for e in filtered_errors[:5]]
                     issues.append({
                         'page_url': url,
                         'issue_type': 'spelling_errors',
-                        'errors': errors[:5],
-                        'count': len(errors),
-                        'details': f'Found {len(errors)} spelling error(s): {", ".join(error_details)}',
-                        'severity': 'medium'
+                        'errors': filtered_errors[:5],
+                        'count': len(filtered_errors),
+                        'details': f'Found {len(filtered_errors)} spelling error(s): {", ".join(error_details)}',
+                        'severity': 'medium',
+                        'recommendation': 'Review and correct spelling errors for professional appearance'
                     })
                     
         except Exception as e:

@@ -492,7 +492,7 @@ class CrawlerService:
         internal_in_new_tab = []
         for link in links:
             href = link.get('href', '')
-            target = link.get('target', '')
+            target = (link.get('target', '') or '').strip().lower()
             link_text = link.get_text().strip()[:30]
             
             if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:') or href.startswith('tel:'):
@@ -646,6 +646,125 @@ class CrawlerService:
                 'details': f'No robots.txt found (error: {str(e)[:50]})'
             })
     
+    def check_copyright_year(self, html: str, url: str):
+        """Check for outdated copyright year in footer"""
+        import re
+        from datetime import datetime
+        
+        soup = BeautifulSoup(html, 'html.parser')
+        current_year = datetime.now().year
+        
+        footer = soup.find(['footer', 'div'], class_=lambda x: x and 'footer' in str(x).lower())
+        search_areas = [footer] if footer else [soup]
+        
+        for area in search_areas:
+            if not area:
+                continue
+            text = area.get_text() if area else ''
+            
+            copyright_patterns = [
+                r'(?:©|copyright|\(c\))\s*(\d{4})',
+                r'(\d{4})\s*(?:©|copyright)',
+                r'(?:©|copyright)[^0-9]*(\d{4})',
+            ]
+            
+            for pattern in copyright_patterns:
+                matches = re.findall(pattern, text, re.IGNORECASE)
+                for match in matches:
+                    try:
+                        year = int(match)
+                        if 2000 <= year < current_year:
+                            self.results.append({
+                                'category': CheckCategory.CONTENT,
+                                'check_name': 'Outdated Copyright Year',
+                                'status': CheckStatus.FAIL,
+                                'severity': Severity.MEDIUM,
+                                'page_url': url,
+                                'details': f'Copyright year shows {year} but current year is {current_year}. Update to "{current_year}" or "{year}-{current_year}"'
+                            })
+                            return
+                        elif year == current_year:
+                            self.results.append({
+                                'category': CheckCategory.CONTENT,
+                                'check_name': 'Copyright Year',
+                                'status': CheckStatus.PASS,
+                                'severity': Severity.LOW,
+                                'page_url': url,
+                                'details': f'Copyright year is current ({current_year})'
+                            })
+                            return
+                    except ValueError:
+                        continue
+    
+    async def check_dead_links(self, session: aiohttp.ClientSession, html: str, page_url: str):
+        """Check all links on a page for 404/500 errors"""
+        soup = BeautifulSoup(html, 'html.parser')
+        links = soup.find_all('a', href=True)
+        
+        dead_links = []
+        checked = set()
+        
+        for link in links[:50]:
+            href = link.get('href', '')
+            
+            if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:') or href.startswith('tel:'):
+                continue
+            
+            full_url = urljoin(page_url, href)
+            
+            if full_url in checked:
+                continue
+            checked.add(full_url)
+            
+            parsed = urlparse(full_url)
+            is_internal = not parsed.netloc or parsed.netloc == self.domain
+            
+            try:
+                try:
+                    async with session.head(full_url, timeout=aiohttp.ClientTimeout(total=3), allow_redirects=True) as response:
+                        status = response.status
+                except:
+                    async with session.get(full_url, timeout=aiohttp.ClientTimeout(total=5), allow_redirects=True) as response:
+                        status = response.status
+                
+                if status == 404:
+                    link_text = link.get_text(strip=True)[:30] or 'No text'
+                    dead_links.append({
+                        'href': href[:60],
+                        'text': link_text,
+                        'status': 404,
+                        'is_internal': is_internal
+                    })
+                elif status >= 500:
+                    link_text = link.get_text(strip=True)[:30] or 'No text'
+                    dead_links.append({
+                        'href': href[:60],
+                        'text': link_text,
+                        'status': status,
+                        'is_internal': is_internal
+                    })
+            except Exception as e:
+                if is_internal:
+                    link_text = link.get_text(strip=True)[:30] or 'No text'
+                    dead_links.append({
+                        'href': href[:60],
+                        'text': link_text,
+                        'status': 'Error',
+                        'is_internal': True,
+                        'error': str(e)[:50]
+                    })
+        
+        for dead in dead_links[:8]:
+            link_type = 'Internal' if dead.get('is_internal') else 'External'
+            self.results.append({
+                'category': CheckCategory.DEVELOPMENT,
+                'check_name': f'Dead Link ({dead["status"]})',
+                'status': CheckStatus.FAIL,
+                'severity': Severity.HIGH if dead.get('is_internal') else Severity.MEDIUM,
+                'page_url': page_url,
+                'details': f'{link_type} link "{dead["text"]}" is broken ({dead["status"]}): {dead["href"]}'
+            })
+    
     async def check_image_sizes(self, session: aiohttp.ClientSession, html: str, page_url: str):
         """Check image file sizes (>200KB is flagged)"""
         soup = BeautifulSoup(html, 'html.parser')
@@ -711,6 +830,8 @@ class CrawlerService:
                         # Extract navigation structure from homepage
                         print("Extracting navigation structure from homepage...")
                         self.nav_service.extract_navigation(html)
+                        # Check copyright year on homepage
+                        self.check_copyright_year(html, url)
                     
                     # Store page data for Phase 2 analysis
                     self.pages_data.append({
@@ -726,6 +847,10 @@ class CrawlerService:
                     # Check image sizes on first 5 pages (efficient sampling)
                     if self.pages_crawled < 5:
                         await self.check_image_sizes(session, html, url)
+                    
+                    # Check for dead links on first 10 pages for comprehensive coverage
+                    if self.pages_crawled < 10:
+                        await self.check_dead_links(session, html, url)
                     
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
                 

@@ -20,7 +20,7 @@ class DesignBrandingService:
         
     def check_logo_presence(self, html: str, url: str) -> List[Dict]:
         """
-        Validate logo is present on homepage
+        Validate logo is present on homepage using comprehensive detection
         """
         issues = []
         soup = BeautifulSoup(html, 'html.parser')
@@ -33,32 +33,65 @@ class DesignBrandingService:
             '#logo img',
             'a.logo img',
             '.site-logo img',
-            '.brand img'
+            '.brand img',
+            '.navbar-brand img',
+            '.header-logo img',
+            '[class*="brand"] img',
+            'header img:first-of-type',
+            'nav img:first-of-type',
+            '.header img:first-of-type',
+            '#header img:first-of-type',
         ]
         
         logo_found = False
+        logo_details = None
+        
         for selector in logo_selectors:
             try:
                 elements = soup.select(selector)
                 if elements:
                     logo_found = True
+                    logo_details = elements[0].get('src', 'found')
                     break
             except:
                 continue
         
         if not logo_found:
+            header = soup.find(['header', 'nav']) or soup.find(class_=lambda x: x and ('header' in str(x).lower() or 'nav' in str(x).lower()))
+            if header:
+                first_img = header.find('img')
+                if first_img:
+                    logo_found = True
+                    logo_details = first_img.get('src', 'found in header')
+        
+        if not logo_found:
+            home_links = soup.find_all('a', href=['/', url, '#'])
+            for link in home_links:
+                img = link.find('img')
+                if img:
+                    logo_found = True
+                    logo_details = img.get('src', 'found in home link')
+                    break
+        
+        if not logo_found:
+            svg_logos = soup.select('svg[class*="logo" i], svg[id*="logo" i], .logo svg, header svg, nav svg')
+            if svg_logos:
+                logo_found = True
+                logo_details = 'SVG logo found'
+        
+        if not logo_found:
             issues.append({
                 'page_url': url,
                 'issue_type': 'missing_logo',
-                'details': 'Logo not detected on homepage - checked common selectors',
+                'details': 'Logo not detected on homepage - checked header, nav, and common selectors',
                 'severity': 'high',
-                'recommendation': 'Add a logo image with alt text containing "logo" or class/id with "logo"'
+                'recommendation': 'Ensure logo image is in header/nav area or has alt/class/id containing "logo"'
             })
         else:
             issues.append({
                 'page_url': url,
                 'issue_type': 'logo_detected',
-                'details': 'Logo found on homepage',
+                'details': f'Logo found on homepage: {str(logo_details)[:50]}',
                 'severity': 'info',
                 'status': 'pass'
             })
@@ -67,7 +100,7 @@ class DesignBrandingService:
     
     def check_favicon(self, html: str, url: str) -> List[Dict]:
         """
-        Validate favicon exists and loads correctly
+        Validate favicon exists using comprehensive detection
         """
         issues = []
         soup = BeautifulSoup(html, 'html.parser')
@@ -76,21 +109,36 @@ class DesignBrandingService:
         favicon_links = []
         
         link_tags = soup.find_all('link', rel=True)
-        link_tags = [tag for tag in link_tags if 'icon' in str(tag.get('rel', '')).lower()]
-        
-        for link in link_tags:
-            href = link.get('href', '')
-            if href:
-                favicon_found = True
-                favicon_links.append(href)
+        for tag in link_tags:
+            rel = tag.get('rel', [])
+            if isinstance(rel, str):
+                rel = [rel]
+            rel_str = ' '.join(rel).lower()
+            
+            if any(icon_type in rel_str for icon_type in ['icon', 'shortcut', 'apple-touch-icon', 'mask-icon']):
+                href = tag.get('href', '')
+                if href:
+                    favicon_found = True
+                    favicon_links.append(href)
         
         if not favicon_found:
+            meta_tags = soup.find_all('meta', attrs={'name': lambda x: x and 'icon' in x.lower()})
+            for meta in meta_tags:
+                content = meta.get('content', '')
+                if content:
+                    favicon_found = True
+                    favicon_links.append(content)
+        
+        if not favicon_found:
+            from urllib.parse import urlparse
+            parsed = urlparse(url)
+            base_url = f"{parsed.scheme}://{parsed.netloc}"
             issues.append({
                 'page_url': url,
                 'issue_type': 'missing_favicon',
-                'details': 'Favicon not detected - no <link rel="icon"> tag found',
+                'details': 'Favicon not detected - no <link rel="icon"> or apple-touch-icon found',
                 'severity': 'medium',
-                'recommendation': 'Add <link rel="icon" href="/favicon.ico"> to <head>'
+                'recommendation': f'Add <link rel="icon" href="/favicon.ico"> to <head>. Also check if {base_url}/favicon.ico exists.'
             })
         else:
             issues.append({
@@ -131,25 +179,43 @@ class DesignBrandingService:
     def detect_duplicate_images(self) -> List[Dict]:
         """
         Detect images that appear on multiple pages (potential duplicates)
+        Flags images appearing on 2+ different pages (excluding common elements)
         """
         issues = []
         
-        duplicates = {src: pages for src, pages in self.all_images.items() if len(pages) > 3}
+        skip_keywords = [
+            'logo', 'icon', 'favicon', 'social', 'facebook', 'twitter', 'linkedin',
+            'instagram', 'youtube', 'footer', 'header', 'nav', 'menu', 'arrow',
+            'button', 'badge', 'sprite', 'pixel', 'tracking', 'analytics'
+        ]
+        
+        duplicates = {src: pages for src, pages in self.all_images.items() if len(pages) >= 2}
         
         if duplicates:
-            for src, pages in list(duplicates.items())[:10]:
-                if any(keyword in src.lower() for keyword in ['logo', 'icon', 'favicon', 'social']):
+            sorted_duplicates = sorted(duplicates.items(), key=lambda x: len(x[1]), reverse=True)
+            
+            for src, pages in sorted_duplicates[:15]:
+                src_lower = src.lower()
+                if any(keyword in src_lower for keyword in skip_keywords):
+                    continue
+                
+                if len(src) < 20 or 'data:' in src:
+                    continue
+                
+                unique_pages = list(set(pages))
+                if len(unique_pages) < 2:
                     continue
                 
                 issues.append({
-                    'page_url': pages[0],
+                    'page_url': unique_pages[0],
                     'issue_type': 'duplicate_image',
-                    'image_src': src,
-                    'appears_on_pages': len(pages),
-                    'sample_pages': pages[:3],
-                    'details': f'Image appears on {len(pages)} pages - may be duplicate banner/promo image',
-                    'severity': 'low',
-                    'recommendation': 'Ensure each page has unique, relevant imagery'
+                    'image_src': src.split('/')[-1][:60] if '/' in src else src[:60],
+                    'full_src': src,
+                    'appears_on_pages': len(unique_pages),
+                    'sample_pages': unique_pages[:5],
+                    'details': f'Same image appears on {len(unique_pages)} different pages - may be duplicate promo/banner image',
+                    'severity': 'medium' if len(unique_pages) >= 3 else 'low',
+                    'recommendation': 'Each page should have unique, relevant imagery. Check if this is intentional (e.g., lead magnet) or a duplicate.'
                 })
         
         return issues
