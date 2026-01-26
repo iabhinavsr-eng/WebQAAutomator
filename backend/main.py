@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from app.core.database import init_db
-from app.api import auth, sites, reports, visual_diff, public
+from app.api import auth, sites, reports, visual_diff, public, newsletter
 import os
 import logging
 from pathlib import Path
@@ -27,6 +27,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(sites.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
 app.include_router(visual_diff.router, prefix="/api")
+app.include_router(newsletter.router, prefix="/api/newsletter", tags=["newsletter"])
 
 _cached_index_html: str = ""
 _db_initialized: bool = False

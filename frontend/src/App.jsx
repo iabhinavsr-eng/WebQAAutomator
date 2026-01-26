@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import SiteResults from './pages/SiteResults'
 import PublicScanner from './pages/PublicScanner'
+import NewsletterQC from './pages/NewsletterQC'
 import { useState, useEffect } from 'react'
 
 function App() {
@@ -29,6 +30,10 @@ function App() {
         <Route 
           path="/" 
           element={<PublicScanner />} 
+        />
+        <Route 
+          path="/newsletter" 
+          element={<NewsletterQC />} 
         />
         <Route 
           path="/login" 

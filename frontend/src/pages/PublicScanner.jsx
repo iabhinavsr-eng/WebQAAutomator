@@ -308,6 +308,17 @@ function PublicScanner() {
             </h1>
             <p className="text-xl text-gray-300">Automated Website Quality Analysis</p>
             <p className="text-sm mt-3 text-gray-400">Powered by AI | Test any website for SEO, Accessibility, Performance & more</p>
+            <div className="mt-4">
+              <a 
+                href="/newsletter" 
+                className="inline-flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors text-sm"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                Newsletter QC
+              </a>
+            </div>
           </div>
 
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 mb-6 border border-gray-200">
