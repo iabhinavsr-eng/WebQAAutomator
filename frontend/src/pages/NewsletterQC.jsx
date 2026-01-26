@@ -8,8 +8,70 @@ function NewsletterQC() {
   const [results, setResults] = useState(null)
   const [inputMethod, setInputMethod] = useState('image')
   const [uploadedImages, setUploadedImages] = useState([])
+  const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef(null)
   const imageInputRef = useRef(null)
+
+  const handleDragEnter = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.currentTarget.contains(e.relatedTarget)) return
+    setIsDragging(false)
+  }
+
+  const handleDragOver = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const handleDrop = async (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+
+    const files = Array.from(e.dataTransfer.files || [])
+    if (files.length === 0) return
+
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+    const validFiles = files.filter(f => validTypes.includes(f.type))
+    
+    if (validFiles.length === 0) {
+      toast.error('Please drop image files (JPEG, PNG, GIF, or WebP)')
+      return
+    }
+
+    const remaining = 10 - uploadedImages.length
+    if (remaining <= 0) {
+      toast.error('Maximum 10 images allowed')
+      return
+    }
+
+    const newImages = []
+    for (const file of validFiles.slice(0, remaining)) {
+      const reader = new FileReader()
+      const imageData = await new Promise((resolve) => {
+        reader.onload = (event) => {
+          resolve({
+            name: file.name,
+            type: file.type,
+            base64: event.target.result.split(',')[1],
+            preview: event.target.result
+          })
+        }
+        reader.readAsDataURL(file)
+      })
+      newImages.push(imageData)
+    }
+
+    setUploadedImages(prev => [...prev, ...newImages].slice(0, 10))
+    toast.success(`${newImages.length} image(s) added`)
+  }
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -194,7 +256,18 @@ function NewsletterQC() {
 
           {inputMethod === 'image' ? (
             <div className="space-y-4">
-              <div className="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center">
+              <div 
+                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${
+                  isDragging 
+                    ? 'border-orange-500 bg-orange-500/10' 
+                    : 'border-gray-600 hover:border-gray-500'
+                }`}
+                onDragEnter={handleDragEnter}
+                onDragLeave={handleDragLeave}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+                onClick={() => imageInputRef.current?.click()}
+              >
                 <input
                   ref={imageInputRef}
                   type="file"
@@ -203,18 +276,18 @@ function NewsletterQC() {
                   onChange={handleImageUpload}
                   className="hidden"
                 />
-                <button
-                  onClick={() => imageInputRef.current?.click()}
-                  className="bg-gray-700 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors"
-                >
-                  Choose Images
-                </button>
-                <p className="text-gray-400 mt-3 text-sm">
-                  Upload newsletter screenshots or images (JPEG, PNG, GIF, WebP)
-                </p>
-                <p className="text-gray-500 mt-1 text-xs">
-                  Up to 10 images supported
-                </p>
+                <div className="pointer-events-none">
+                  <div className="text-4xl mb-3">{isDragging ? '📥' : '🖼️'}</div>
+                  <p className="text-white font-medium mb-2">
+                    {isDragging ? 'Drop images here' : 'Drag & drop images here'}
+                  </p>
+                  <p className="text-gray-400 text-sm">
+                    or click to browse (JPEG, PNG, GIF, WebP)
+                  </p>
+                  <p className="text-gray-500 mt-1 text-xs">
+                    Up to 10 images supported
+                  </p>
+                </div>
               </div>
               
               {uploadedImages.length > 0 && (
