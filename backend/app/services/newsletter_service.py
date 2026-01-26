@@ -156,23 +156,25 @@ class NewsletterService:
             subject = soup.find('title')
             subject_text = subject.get_text() if subject else ''
             
-            prompt = f"""Analyze this newsletter content for quality. 
-
+            prompt = f"""Analyze this newsletter content for quality:
 Subject/Title: {subject_text[:100]}
-
 Content:
 {text_content[:2000]}
 
 Evaluate and respond in JSON format:
 {{
-    "clarity_score": 0-100 (is the message clear?),
-    "engagement_score": 0-100 (is it engaging/compelling?),
-    "professionalism_score": 0-100 (is it professional?),
-    "spelling_grammar_score": 0-100 (spelling and grammar quality),
-    "tone_analysis": "friendly/formal/promotional/informative",
-    "key_message": "brief description of main message",
-    "issues": ["list of specific problems found"],
-    "strengths": ["list of strong points"]
+  "clarity_score": 0-100,
+  "engagement_score": 0-100,
+  "professionalism_score": 0-100,
+  "spelling_grammar_score": 0-100,
+  "cta_effectiveness_score": 0-100,
+  "audience_fit_score": 0-100,
+  "overall_cohesion_score": 0-100,
+  "tone_analysis": "friendly/formal/promotional/informative/other",
+  "key_message": "Brief summary of the newsletter's core message",
+  "cta_text": "The call-to-action used, if any",
+  "issues": ["List specific problems with content, structure, tone, clarity, grammar, etc."],
+  "strengths": ["List of strong points in clarity, engagement, tone, etc."]
 }}"""
             
             response = self.client.chat.completions.create(
@@ -201,8 +203,12 @@ Evaluate and respond in JSON format:
                 'engagement_score': 50,
                 'professionalism_score': 50,
                 'spelling_grammar_score': 50,
+                'cta_effectiveness_score': 50,
+                'audience_fit_score': 50,
+                'overall_cohesion_score': 50,
                 'tone_analysis': 'unknown',
                 'key_message': 'Unable to determine',
+                'cta_text': '',
                 'issues': ['Analysis failed'],
                 'strengths': []
             }
@@ -249,18 +255,19 @@ Evaluate and respond in JSON format:
                 else:
                     continue
                 
-                prompt = f"""Analyze this image in context of this newsletter content:
-
+                prompt = f"""Analyze this image in the context of the newsletter content:
 Newsletter text excerpt: {text_content[:800]}
 
 Evaluate the image and respond in JSON:
 {{
-    "content_match_score": 0-100 (how well does image match the text content?),
-    "relevance": "highly relevant/somewhat relevant/not relevant/misleading",
-    "image_description": "brief description of what's in the image",
-    "quality_score": 0-100 (image visual quality),
-    "issues": ["any problems with the image"],
-    "recommendation": "specific suggestion for improvement"
+  "content_match_score": 0-100,
+  "relevance": "highly relevant/somewhat relevant/not relevant/misleading",
+  "image_description": "Brief description of what the image shows",
+  "quality_score": 0-100,
+  "engagement_boost_score": 0-100,
+  "text_image_synergy_score": 0-100,
+  "issues": ["Any problems with the image (e.g., low resolution, off-brand, generic, unclear)"],
+  "recommendation": "Specific, actionable suggestion for improving the image or replacing it"
 }}"""
                 
                 response = self.client.chat.completions.create(

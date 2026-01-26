@@ -311,7 +311,7 @@ function NewsletterQC() {
               <p className="text-gray-300">{results.summary}</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
               <ScoreCard 
                 title="Clarity" 
                 score={results.content_quality?.clarity_score} 
@@ -328,7 +328,28 @@ function NewsletterQC() {
                 title="Grammar" 
                 score={results.content_quality?.spelling_grammar_score} 
               />
+              <ScoreCard 
+                title="CTA Effectiveness" 
+                score={results.content_quality?.cta_effectiveness_score} 
+              />
+              <ScoreCard 
+                title="Audience Fit" 
+                score={results.content_quality?.audience_fit_score} 
+              />
+              <ScoreCard 
+                title="Cohesion" 
+                score={results.content_quality?.overall_cohesion_score} 
+              />
             </div>
+
+            {results.content_quality?.cta_text && (
+              <div className="bg-gray-800 rounded-xl p-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-gray-400">CTA Text:</span>
+                  <span className="text-orange-400 font-medium">"{results.content_quality.cta_text}"</span>
+                </div>
+              </div>
+            )}
 
             {results.image_analysis && results.image_analysis.length > 0 && (
               <div className="bg-gray-800 rounded-xl p-6">
@@ -349,16 +370,26 @@ function NewsletterQC() {
                       {img.status === 'analyzed' && (
                         <>
                           <p className="text-gray-300 text-sm mb-2">{img.image_description}</p>
-                          <p className="text-gray-400 text-sm">
-                            <span className={`inline-block px-2 py-1 rounded text-xs mr-2 ${
+                          <div className="flex flex-wrap gap-2 mb-2">
+                            <span className={`inline-block px-2 py-1 rounded text-xs ${
                               img.relevance === 'highly relevant' ? 'bg-green-600' :
                               img.relevance === 'somewhat relevant' ? 'bg-yellow-600' :
                               'bg-red-600'
                             }`}>
                               {img.relevance}
                             </span>
-                            {img.recommendation}
-                          </p>
+                            {img.engagement_boost_score !== undefined && (
+                              <span className="inline-block px-2 py-1 rounded text-xs bg-gray-600">
+                                Engagement: {img.engagement_boost_score}
+                              </span>
+                            )}
+                            {img.text_image_synergy_score !== undefined && (
+                              <span className="inline-block px-2 py-1 rounded text-xs bg-gray-600">
+                                Synergy: {img.text_image_synergy_score}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-gray-400 text-sm">{img.recommendation}</p>
                         </>
                       )}
                     </div>
