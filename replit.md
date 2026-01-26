@@ -9,6 +9,7 @@ WebQA Automator is a full-stack QA automation platform designed to perform end-t
 - Generate comprehensive reports with A-F grading and grouped, expandable issue lists.
 - Offer a public scanner without login for easy testing.
 - Show exact URLs for identified issues to facilitate fixes.
+- **Newsletter Quality Control:** Analyze newsletters for content quality, image-content matching, layout, CTAs, and accessibility using AI.
 
 ## User Preferences
 I prefer detailed explanations and want iterative development. Ask before making major changes. I do not want changes to be made to the `docs` folder.
@@ -34,6 +35,7 @@ I prefer detailed explanations and want iterative development. Ask before making
 - **Brand Consistency:** AI-powered business name extraction with strict typo detection (95%+ similarity, exact word count matching) to minimize false positives.
 - **Visual & Responsive Testing:** Multi-viewport screenshot capture, detection of horizontal/content overflow, flickering detection, typography consistency checking.
 - **Advanced Features:** Lead magnet validation, reviews page testing, social media link validation, Google Business Listing link detection, contact information validation.
+- **Newsletter QC:** AI-powered newsletter analysis including content quality scoring (clarity, engagement, professionalism, grammar), image-content matching with vision AI, layout structure analysis, CTA effectiveness evaluation, and accessibility checks.
 
 ### System Design Choices
 - **Backend:** FastAPI for a RESTful API with async support.
