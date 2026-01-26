@@ -6,8 +6,10 @@ function NewsletterQC() {
   const [htmlContent, setHtmlContent] = useState('')
   const [analyzing, setAnalyzing] = useState(false)
   const [results, setResults] = useState(null)
-  const [inputMethod, setInputMethod] = useState('paste')
+  const [inputMethod, setInputMethod] = useState('image')
+  const [uploadedImages, setUploadedImages] = useState([])
   const fileInputRef = useRef(null)
+  const imageInputRef = useRef(null)
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -29,8 +31,50 @@ function NewsletterQC() {
     reader.readAsText(file)
   }
 
+  const handleImageUpload = async (e) => {
+    const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
+
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+    const validFiles = files.filter(f => validTypes.includes(f.type))
+    
+    if (validFiles.length === 0) {
+      toast.error('Please upload image files (JPEG, PNG, GIF, or WebP)')
+      return
+    }
+
+    const newImages = []
+    for (const file of validFiles.slice(0, 10)) {
+      const reader = new FileReader()
+      const imageData = await new Promise((resolve) => {
+        reader.onload = (event) => {
+          const base64 = event.target.result.split(',')[1]
+          resolve({
+            name: file.name,
+            base64: base64,
+            format: file.type.split('/')[1],
+            preview: event.target.result
+          })
+        }
+        reader.readAsDataURL(file)
+      })
+      newImages.push(imageData)
+    }
+    
+    setUploadedImages(prev => [...prev, ...newImages].slice(0, 10))
+    toast.success(`${newImages.length} image(s) added`)
+  }
+
+  const removeImage = (index) => {
+    setUploadedImages(prev => prev.filter((_, i) => i !== index))
+  }
+
   const handleAnalyze = async () => {
-    if (!htmlContent.trim()) {
+    if (inputMethod === 'image' && uploadedImages.length === 0) {
+      toast.error('Please upload at least one image')
+      return
+    }
+    if ((inputMethod === 'paste' || inputMethod === 'upload') && !htmlContent.trim()) {
       toast.error('Please provide newsletter HTML content')
       return
     }
@@ -39,9 +83,23 @@ function NewsletterQC() {
     setResults(null)
 
     try {
-      const response = await axios.post('/api/newsletter/analyze', {
-        html_content: htmlContent
-      })
+      let requestData = {}
+      
+      if (inputMethod === 'image') {
+        requestData = {
+          html_content: '<html><body><p>Newsletter image analysis</p></body></html>',
+          images: uploadedImages.map(img => ({
+            base64: img.base64,
+            format: img.format
+          }))
+        }
+      } else {
+        requestData = {
+          html_content: htmlContent
+        }
+      }
+      
+      const response = await axios.post('/api/newsletter/analyze', requestData)
       setResults(response.data)
       toast.success('Newsletter analysis complete!')
     } catch (error) {
@@ -103,6 +161,16 @@ function NewsletterQC() {
         <div className="bg-gray-800 rounded-xl p-6 mb-8">
           <div className="flex gap-4 mb-4">
             <button
+              onClick={() => setInputMethod('image')}
+              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                inputMethod === 'image'
+                  ? 'bg-orange-500 text-white'
+                  : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+              }`}
+            >
+              Upload Images
+            </button>
+            <button
               onClick={() => setInputMethod('paste')}
               className={`px-4 py-2 rounded-lg font-medium transition-colors ${
                 inputMethod === 'paste'
@@ -120,11 +188,57 @@ function NewsletterQC() {
                   : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
               }`}
             >
-              Upload File
+              Upload HTML
             </button>
           </div>
 
-          {inputMethod === 'paste' ? (
+          {inputMethod === 'image' ? (
+            <div className="space-y-4">
+              <div className="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center">
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  multiple
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => imageInputRef.current?.click()}
+                  className="bg-gray-700 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors"
+                >
+                  Choose Images
+                </button>
+                <p className="text-gray-400 mt-3 text-sm">
+                  Upload newsletter screenshots or images (JPEG, PNG, GIF, WebP)
+                </p>
+                <p className="text-gray-500 mt-1 text-xs">
+                  Up to 10 images supported
+                </p>
+              </div>
+              
+              {uploadedImages.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {uploadedImages.map((img, idx) => (
+                    <div key={idx} className="relative group">
+                      <img 
+                        src={img.preview} 
+                        alt={img.name}
+                        className="w-full h-32 object-cover rounded-lg border border-gray-600"
+                      />
+                      <button
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        ×
+                      </button>
+                      <p className="text-gray-400 text-xs mt-1 truncate">{img.name}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : inputMethod === 'paste' ? (
             <textarea
               value={htmlContent}
               onChange={(e) => setHtmlContent(e.target.value)}
@@ -159,9 +273,9 @@ function NewsletterQC() {
 
           <button
             onClick={handleAnalyze}
-            disabled={analyzing || !htmlContent.trim()}
+            disabled={analyzing || (inputMethod === 'image' ? uploadedImages.length === 0 : !htmlContent.trim())}
             className={`mt-4 w-full py-3 rounded-lg font-semibold transition-colors ${
-              analyzing || !htmlContent.trim()
+              analyzing || (inputMethod === 'image' ? uploadedImages.length === 0 : !htmlContent.trim())
                 ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
                 : 'bg-orange-500 hover:bg-orange-600 text-white'
             }`}
