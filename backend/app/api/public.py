@@ -209,8 +209,9 @@ def get_public_results(
     scan = scans[0]
     
     # Build flat audit results list
-    audit_results = [
-        {
+    audit_results = []
+    for r in scan.audit_results:
+        result = {
             "id": r.id,
             "category": r.category.value if r.category else None,
             "check_name": r.check_name,
@@ -222,8 +223,18 @@ def get_public_results(
             "image_src": r.image_src,
             "timestamp": r.timestamp.isoformat() if r.timestamp else None
         }
-        for r in scan.audit_results
-    ]
+        
+        if r.check_name == 'Page SEO Metadata':
+            result['meta_title'] = r.viewport or ''
+            result['meta_description'] = r.media_type or ''
+        elif r.check_name == 'Poor Quality Alt Text':
+            result['current_text'] = r.viewport or ''
+            result['suggested_text'] = r.media_type or ''
+        elif r.check_name == 'Spelling Errors':
+            result['misspelled_word'] = r.viewport or ''
+            result['correct_word'] = r.media_type or ''
+        
+        audit_results.append(result)
     
     # Group results by navigation structure
     grouped_results = group_results_by_navigation(audit_results, site.url)

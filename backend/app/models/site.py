@@ -24,8 +24,10 @@ class CheckStatus(str, enum.Enum):
     PASS = "pass"
     FAIL = "fail"
     WARNING = "warning"
+    INFO = "info"
 
 class Severity(str, enum.Enum):
+    INFO = "info"
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"

@@ -180,13 +180,19 @@ function PublicScanner() {
     
     const filterIssuesOnly = (pages) => {
       return pages.filter(page => {
-        const hasIssues = page.issues.some(i => i.status === 'fail' || i.status === 'warning')
+        const hasIssues = page.issues.some(i => 
+          i.status === 'fail' || i.status === 'warning' || i.check_name === 'Page SEO Metadata'
+        )
         return hasIssues
       }).map(page => ({
         ...page,
-        issues: page.issues.filter(i => i.status === 'fail' || i.status === 'warning')
+        issues: page.issues.filter(i => 
+          i.status === 'fail' || i.status === 'warning' || i.check_name === 'Page SEO Metadata'
+        )
           .sort((a, b) => {
-            const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
+            if (a.check_name === 'Page SEO Metadata') return 1
+            if (b.check_name === 'Page SEO Metadata') return -1
+            const severityOrder = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
             return (severityOrder[a.severity] || 999) - (severityOrder[b.severity] || 999)
           }),
         errorCount: page.issues.filter(i => i.status === 'fail').length,
@@ -277,6 +283,34 @@ function PublicScanner() {
                             <div className="flex items-start gap-2">
                               <span className="text-gray-500 font-medium shrink-0">Suggested:</span>
                               <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.suggested_text}"</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {issue.check_name === 'Page SEO Metadata' && (
+                        <div className="mt-2 space-y-1 text-xs">
+                          <div className="flex items-start gap-2">
+                            <span className="text-gray-500 font-medium shrink-0 w-24">Title:</span>
+                            <span className="text-gray-800">{issue.meta_title || '(missing)'}</span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <span className="text-gray-500 font-medium shrink-0 w-24">Description:</span>
+                            <span className="text-gray-600 text-xs">{issue.meta_description || '(missing)'}</span>
+                          </div>
+                        </div>
+                      )}
+                      {(issue.misspelled_word || issue.correct_word) && (
+                        <div className="mt-2 space-y-1 text-xs">
+                          {issue.misspelled_word && (
+                            <div className="flex items-start gap-2">
+                              <span className="text-gray-500 font-medium shrink-0">Found:</span>
+                              <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.misspelled_word}"</span>
+                            </div>
+                          )}
+                          {issue.correct_word && (
+                            <div className="flex items-start gap-2">
+                              <span className="text-gray-500 font-medium shrink-0">Correct:</span>
+                              <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.correct_word}"</span>
                             </div>
                           )}
                         </div>

@@ -833,10 +833,17 @@ class CrawlerService:
                         # Check copyright year on homepage
                         self.check_copyright_year(html, url)
                     
+                    # Extract meta info for display
+                    soup_meta = BeautifulSoup(html, 'html.parser')
+                    title_tag = soup_meta.find('title')
+                    meta_desc_tag = soup_meta.find('meta', attrs={'name': 'description'})
+                    
                     # Store page data for Phase 2 analysis
                     self.pages_data.append({
                         'url': url,
-                        'html': html
+                        'html': html,
+                        'meta_title': title_tag.string.strip() if title_tag and title_tag.string else '',
+                        'meta_description': meta_desc_tag.get('content', '').strip() if meta_desc_tag else ''
                     })
                     
                     # Classify this page
@@ -884,6 +891,9 @@ class CrawlerService:
                 await asyncio.wait_for(self.analyze_phase5_checks(homepage_html), timeout=20)
             except asyncio.TimeoutError:
                 print("Phase 5 enhanced checks timed out, skipping...")
+            
+            # Add SEO metadata entries for all pages
+            self._add_seo_metadata_entries()
     
     async def analyze_alt_text_quality(self, homepage_html: str):
         """Use AI to analyze alt text quality after crawling completes"""
@@ -1252,14 +1262,24 @@ class CrawlerService:
                     status = CheckStatus.PASS if issue.get('status') == 'pass' else (CheckStatus.WARNING if issue['severity'] == 'info' else CheckStatus.FAIL)
                     severity_map = {'high': Severity.HIGH, 'medium': Severity.MEDIUM, 'low': Severity.LOW, 'info': Severity.LOW}
                     
-                    self.results.append({
+                    result_entry = {
                         'category': CheckCategory.CONTENT if 'cta' in issue.get('issue_type', '') or 'spelling' in issue.get('issue_type', '') else CheckCategory.SEO,
                         'check_name': issue['issue_type'].replace('_', ' ').title(),
                         'status': status,
                         'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
                         'page_url': url,
                         'details': issue['details']
-                    })
+                    }
+                    
+                    if issue.get('issue_type') == 'spelling_errors' and issue.get('errors'):
+                        for error in issue['errors'][:3]:
+                            error_result = result_entry.copy()
+                            error_result['misspelled_word'] = error.get('word', '')
+                            error_result['correct_word'] = error.get('correction', '')
+                            error_result['details'] = f"Spelling error in: \"{error.get('context', '')}\"" if error.get('context') else issue['details']
+                            self.results.append(error_result)
+                    else:
+                        self.results.append(result_entry)
                 
                 design_issues = await design_service.run_all_design_checks(html, url, is_homepage, playwright_service)
                 for issue in design_issues:
@@ -1308,6 +1328,23 @@ class CrawlerService:
             import traceback
             traceback.print_exc()
     
+    def _add_seo_metadata_entries(self):
+        """Add SEO metadata info entries for all crawled pages"""
+        for page in self.pages_data:
+            meta_title = page.get('meta_title', '')
+            meta_desc = page.get('meta_description', '')
+            
+            self.results.append({
+                'category': CheckCategory.SEO,
+                'check_name': 'Page SEO Metadata',
+                'status': CheckStatus.INFO,
+                'severity': Severity.INFO,
+                'page_url': page['url'],
+                'details': f"Title: {meta_title[:100]}..." if len(meta_title) > 100 else f"Title: {meta_title}" if meta_title else "Title: (missing)",
+                'meta_title': meta_title,
+                'meta_description': meta_desc
+            })
+    
     def get_results(self) -> List[Dict]:
         """Get all audit results"""
         return self.results
@@ -1323,6 +1360,17 @@ class CrawlerService:
     def get_nav_structure(self) -> Dict:
         """Get detected navigation structure"""
         return self.nav_service.nav_structure
+    
+    def get_seo_metadata(self) -> List[Dict]:
+        """Get SEO metadata (title, description) for all crawled pages"""
+        return [
+            {
+                'url': page['url'],
+                'meta_title': page.get('meta_title', ''),
+                'meta_description': page.get('meta_description', '')
+            }
+            for page in self.pages_data
+        ]
     
     def get_category_score(self, category: str) -> float:
         """Calculate score for a specific category"""

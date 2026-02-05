@@ -188,8 +188,20 @@ def run_full_scan(site_id: int, max_pages: int = 400):
                 page_url=page_url,
                 nav_type=nav_type_str,
                 details=result.get('details'),
-                image_src=result.get('image_src')
+                image_src=result.get('image_src'),
+                viewport=result.get('meta_title'),
+                media_type=result.get('meta_description'),
+                ai_confidence=None
             )
+            
+            if result.get('current_text') or result.get('suggested_text'):
+                audit_result.viewport = result.get('current_text', '')
+                audit_result.media_type = result.get('suggested_text', '')
+            
+            if result.get('misspelled_word') or result.get('correct_word'):
+                audit_result.viewport = result.get('misspelled_word', '')
+                audit_result.media_type = result.get('correct_word', '')
+            
             db.add(audit_result)
         
         for ss in screenshot_results:
