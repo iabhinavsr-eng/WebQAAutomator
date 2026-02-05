@@ -265,6 +265,22 @@ function PublicScanner() {
                       {issue.details && (
                         <div className="text-xs text-gray-600 mt-1">{issue.details}</div>
                       )}
+                      {(issue.current_text || issue.suggested_text) && (
+                        <div className="mt-2 space-y-1 text-xs">
+                          {issue.current_text && (
+                            <div className="flex items-start gap-2">
+                              <span className="text-gray-500 font-medium shrink-0">Current:</span>
+                              <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.current_text}"</span>
+                            </div>
+                          )}
+                          {issue.suggested_text && (
+                            <div className="flex items-start gap-2">
+                              <span className="text-gray-500 font-medium shrink-0">Suggested:</span>
+                              <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.suggested_text}"</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                     {issue.image_src && (
                       <div className="flex-shrink-0">

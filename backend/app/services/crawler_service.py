@@ -914,13 +914,20 @@ class CrawlerService:
                     'low': Severity.LOW
                 }
                 
+                import re
+                current_match = re.search(r'"([^"]+)"', issue['reason'])
+                suggested_match = re.search(r'Suggested:\s*"([^"]+)"', issue['recommendation'])
+                
                 self.results.append({
                     'category': CheckCategory.SEO,
                     'check_name': 'Poor Quality Alt Text',
                     'status': CheckStatus.FAIL,
                     'severity': severity_map.get(issue['severity'], Severity.MEDIUM),
                     'page_url': issue['page_url'],
-                    'details': f"Image: {issue['image_src']} | {issue['reason']} | Recommendation: {issue['recommendation']}"
+                    'details': f"Image: {issue['image_src']}",
+                    'current_text': current_match.group(1) if current_match else '',
+                    'suggested_text': suggested_match.group(1) if suggested_match else issue['recommendation'],
+                    'image_src': issue['image_src']
                 })
             
             print(f"Found {len(poor_quality_issues)} images with poor quality alt text")
