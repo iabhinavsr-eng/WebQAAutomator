@@ -2,6 +2,58 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 
+const CATEGORY_TOOLTIPS = {
+  'SEO': 'Search Engine Optimization - How well the page is optimized for search engines',
+  'CONTENT': 'Content Quality - Checks for essential content elements like CTAs, contact info, and text quality',
+  'DEVELOPMENT': 'Development Best Practices - Technical checks for HTTPS, server errors, and page load issues',
+  'DESIGN': 'Design & Visual - Layout consistency, responsive design, and visual quality checks',
+  'ACCESSIBILITY': 'Accessibility - Ensures the site is usable by people with disabilities',
+  'PERFORMANCE': 'Performance - Page load speed and optimization checks',
+}
+
+const SEVERITY_TOOLTIPS = {
+  'critical': 'Critical - Must fix immediately, severely impacts user experience or functionality',
+  'high': 'High - Should be fixed soon, significantly affects quality',
+  'medium': 'Medium - Should be addressed, moderate impact on quality',
+  'low': 'Low - Minor issue, nice to have improvement',
+  'info': 'Informational - Reference data, no action needed',
+}
+
+const CHECK_NAME_TOOLTIPS = {
+  'Missing Alt Text': 'Images without alt text are invisible to screen readers and search engines',
+  'Poor Quality Alt Text': 'Alt text exists but is too generic, too short, or not descriptive enough',
+  'Missing Meta Description': 'Meta descriptions appear in search results and help click-through rates',
+  'Missing Title': 'Page titles appear in browser tabs and search results',
+  'Missing H1': 'H1 is the main heading - every page should have exactly one',
+  'Multiple H1s': 'Having multiple H1 tags confuses search engines about the page topic',
+  'Missing Canonical Tag': 'Canonical tags prevent duplicate content issues in search engines',
+  'Missing Schema Markup': 'Schema markup helps search engines understand your content better',
+  'Missing Sitemap': 'Sitemaps help search engines discover and index all your pages',
+  'Missing Robots.txt': 'Robots.txt tells search engines which pages to crawl',
+  'Missing Call-to-Action': 'Pages should guide visitors toward a desired action (call, form, purchase)',
+  'Missing Analytics Tracking': "No Google Analytics or Tag Manager detected - you can't measure traffic",
+  'Missing Favicon': 'The small icon shown in browser tabs - improves brand recognition',
+  'Non-HTTPS Asset': 'Loading resources over HTTP on an HTTPS page creates security warnings',
+  '404 Error': 'Broken link - the linked page does not exist',
+  'Generic Link Text': 'Link text like "click here" or "read more" is bad for accessibility and SEO',
+  'Non-SEO-Friendly URL': 'URLs with random characters or excessive parameters hurt SEO',
+  'Copyright Year': 'Checks if the copyright year is current',
+  'Outdated Copyright Year': 'The copyright year in the footer is not the current year',
+  'Business Name Inconsistency': 'The business name is spelled differently across pages',
+  'Spelling Errors': 'Spelling mistakes found on the page',
+  'Page SEO Metadata': 'Shows the current title and meta description for this page',
+  'Phone Click Tracking Missing': 'Phone number clicks are not being tracked in analytics',
+  'Email Click Tracking Missing': 'Email link clicks are not being tracked in analytics',
+  'Form Submit Tracking Missing': 'Form submissions are not being tracked in analytics',
+  'Responsive Layout Issue': 'Content overflows or displays incorrectly on some screen sizes',
+  'Large Images (>200KB)': 'Large images slow down page load - consider compressing them',
+  'Non-WebP Images': 'WebP format is smaller than JPEG/PNG - improves load speed',
+  'Duplicate Image': 'The same image appears multiple times on the page',
+  'Page Timeout': 'The page took too long to load',
+  'Server Error': 'The server returned an error (5xx status code)',
+  'Redirect': 'The URL redirects to a different page',
+}
+
 function PublicScanner() {
   const [url, setUrl] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -209,8 +261,119 @@ function PublicScanner() {
     }
   }, [results])
 
+  const Tooltip = ({ children, text }) => {
+    if (!text) return children
+    return (
+      <span className="relative group/tip inline-flex">
+        {children}
+        <span className="invisible group-hover/tip:visible absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal max-w-[250px] w-max z-50 pointer-events-none">
+          {text}
+          <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900"></span>
+        </span>
+      </span>
+    )
+  }
+
+  const IssueCard = ({ issue, getStatusColor }) => {
+    const borderColor = issue.status === 'fail' ? 'border-l-red-500' :
+      issue.status === 'warning' ? 'border-l-yellow-500' : 'border-l-blue-400'
+
+    return (
+      <div className={`bg-white p-3 rounded-lg border border-gray-200 border-l-4 ${borderColor}`}>
+        <div className="flex items-start gap-3">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <Tooltip text={CATEGORY_TOOLTIPS[issue.category?.toUpperCase()]}>
+                <span className="text-xs font-semibold text-gray-600 cursor-help">{issue.category}</span>
+              </Tooltip>
+              <Tooltip text={SEVERITY_TOOLTIPS[issue.severity]}>
+                <span className={`px-2 py-0.5 text-xs font-semibold rounded cursor-help ${
+                  issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
+                  issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
+                  issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                  'bg-gray-100 text-gray-800'
+                }`}>
+                  {issue.severity}
+                </span>
+              </Tooltip>
+              <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
+                {issue.status}
+              </span>
+            </div>
+            <Tooltip text={CHECK_NAME_TOOLTIPS[issue.check_name]}>
+              <div className={`font-medium text-gray-900 text-sm ${CHECK_NAME_TOOLTIPS[issue.check_name] ? 'cursor-help' : ''}`}>{issue.check_name}</div>
+            </Tooltip>
+            {issue.details && (
+              <div className="text-xs text-gray-600 mt-1">{issue.details}</div>
+            )}
+            {(issue.current_text || issue.suggested_text) && (
+              <div className="mt-2 space-y-1 text-xs">
+                {issue.current_text && (
+                  <div className="flex items-start gap-2">
+                    <span className="text-gray-500 font-medium shrink-0">Current:</span>
+                    <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.current_text}"</span>
+                  </div>
+                )}
+                {issue.suggested_text && (
+                  <div className="flex items-start gap-2">
+                    <span className="text-gray-500 font-medium shrink-0">Suggested:</span>
+                    <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.suggested_text}"</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {issue.check_name === 'Page SEO Metadata' && (
+              <div className="mt-2 space-y-1 text-xs">
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-500 font-medium shrink-0 w-24">Title:</span>
+                  <span className="text-gray-800">{issue.meta_title || '(missing)'}</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-500 font-medium shrink-0 w-24">Description:</span>
+                  <span className="text-gray-600 text-xs">{issue.meta_description || '(missing)'}</span>
+                </div>
+              </div>
+            )}
+            {(issue.misspelled_word || issue.correct_word) && (
+              <div className="mt-2 space-y-1 text-xs">
+                {issue.misspelled_word && (
+                  <div className="flex items-start gap-2">
+                    <span className="text-gray-500 font-medium shrink-0">Found:</span>
+                    <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.misspelled_word}"</span>
+                  </div>
+                )}
+                {issue.correct_word && (
+                  <div className="flex items-start gap-2">
+                    <span className="text-gray-500 font-medium shrink-0">Correct:</span>
+                    <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.correct_word}"</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {issue.image_src && (
+            <div className="flex-shrink-0">
+              <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
+                <img 
+                  src={issue.image_src} 
+                  alt="Issue reference" 
+                  className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-orange-500 transition-colors"
+                  onError={(e) => { e.target.style.display = 'none' }}
+                />
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   const PageIssueCard = ({ page, getStatusColor }) => {
     const [expanded, setExpanded] = useState(false)
+
+    const fails = page.issues.filter(i => i.status === 'fail')
+    const warnings = page.issues.filter(i => i.status === 'warning')
+    const info = page.issues.filter(i => i.status !== 'fail' && i.status !== 'warning')
     
     return (
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
@@ -248,89 +411,36 @@ function PublicScanner() {
             >
               {page.url}
             </a>
-            <div className="space-y-3">
-              {page.issues.map((issue, idx) => (
-                <div key={idx} className="bg-white p-3 rounded-lg border border-gray-200">
-                  <div className="flex items-start gap-3">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="text-xs font-semibold text-gray-600">{issue.category}</span>
-                        <span className={`px-2 py-0.5 text-xs font-semibold rounded ${
-                          issue.severity === 'critical' ? 'bg-red-100 text-red-800' :
-                          issue.severity === 'high' ? 'bg-orange-100 text-orange-800' :
-                          issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {issue.severity}
-                        </span>
-                        <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(issue.status)}`}>
-                          {issue.status}
-                        </span>
-                      </div>
-                      <div className="font-medium text-gray-900 text-sm">{issue.check_name}</div>
-                      {issue.details && (
-                        <div className="text-xs text-gray-600 mt-1">{issue.details}</div>
-                      )}
-                      {(issue.current_text || issue.suggested_text) && (
-                        <div className="mt-2 space-y-1 text-xs">
-                          {issue.current_text && (
-                            <div className="flex items-start gap-2">
-                              <span className="text-gray-500 font-medium shrink-0">Current:</span>
-                              <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.current_text}"</span>
-                            </div>
-                          )}
-                          {issue.suggested_text && (
-                            <div className="flex items-start gap-2">
-                              <span className="text-gray-500 font-medium shrink-0">Suggested:</span>
-                              <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.suggested_text}"</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {issue.check_name === 'Page SEO Metadata' && (
-                        <div className="mt-2 space-y-1 text-xs">
-                          <div className="flex items-start gap-2">
-                            <span className="text-gray-500 font-medium shrink-0 w-24">Title:</span>
-                            <span className="text-gray-800">{issue.meta_title || '(missing)'}</span>
-                          </div>
-                          <div className="flex items-start gap-2">
-                            <span className="text-gray-500 font-medium shrink-0 w-24">Description:</span>
-                            <span className="text-gray-600 text-xs">{issue.meta_description || '(missing)'}</span>
-                          </div>
-                        </div>
-                      )}
-                      {(issue.misspelled_word || issue.correct_word) && (
-                        <div className="mt-2 space-y-1 text-xs">
-                          {issue.misspelled_word && (
-                            <div className="flex items-start gap-2">
-                              <span className="text-gray-500 font-medium shrink-0">Found:</span>
-                              <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded">"{issue.misspelled_word}"</span>
-                            </div>
-                          )}
-                          {issue.correct_word && (
-                            <div className="flex items-start gap-2">
-                              <span className="text-gray-500 font-medium shrink-0">Correct:</span>
-                              <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">"{issue.correct_word}"</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {issue.image_src && (
-                      <div className="flex-shrink-0">
-                        <a href={issue.image_src} target="_blank" rel="noopener noreferrer">
-                          <img 
-                            src={issue.image_src} 
-                            alt="Issue reference" 
-                            className="w-16 h-16 object-cover rounded border border-gray-300 hover:border-orange-500 transition-colors"
-                            onError={(e) => { e.target.style.display = 'none' }}
-                          />
-                        </a>
-                      </div>
-                    )}
+            <div className="space-y-4">
+              {fails.length > 0 && (
+                <div className="border-l-4 border-l-red-500 pl-3">
+                  <h4 className="text-xs font-semibold text-red-700 uppercase tracking-wide mb-2">Issues</h4>
+                  <div className="space-y-3">
+                    {fails.map((issue, idx) => (
+                      <IssueCard key={`fail-${idx}`} issue={issue} getStatusColor={getStatusColor} />
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
+              {warnings.length > 0 && (
+                <div className="border-l-4 border-l-yellow-500 pl-3">
+                  <h4 className="text-xs font-semibold text-yellow-700 uppercase tracking-wide mb-2">Warnings</h4>
+                  <div className="space-y-3">
+                    {warnings.map((issue, idx) => (
+                      <IssueCard key={`warn-${idx}`} issue={issue} getStatusColor={getStatusColor} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {info.length > 0 && (
+                <div className="border-l-4 border-l-blue-400 pl-3">
+                  <div className="space-y-3">
+                    {info.map((issue, idx) => (
+                      <IssueCard key={`info-${idx}`} issue={issue} getStatusColor={getStatusColor} />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
