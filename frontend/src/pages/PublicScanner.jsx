@@ -61,34 +61,18 @@ function PublicScanner() {
   const [scanId, setScanId] = useState(null)
   const [selectedPage, setSelectedPage] = useState(null)
   const [progress, setProgress] = useState(0)
+  const [progressPhase, setProgressPhase] = useState('')
+  const [pagesCrawled, setPagesCrawled] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
   const pollingIntervalRef = useRef(null)
-  const progressIntervalRef = useRef(null)
 
   useEffect(() => {
     return () => {
       if (pollingIntervalRef.current) {
         clearInterval(pollingIntervalRef.current)
       }
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current)
-      }
     }
   }, [])
-
-  const startProgressAnimation = () => {
-    setProgress(0)
-    if (progressIntervalRef.current) {
-      clearInterval(progressIntervalRef.current)
-    }
-    
-    progressIntervalRef.current = setInterval(() => {
-      setProgress(prev => {
-        if (prev >= 95) return prev
-        const increment = prev < 30 ? 2 : prev < 60 ? 1.5 : prev < 80 ? 1 : 0.5
-        return Math.min(prev + increment, 95)
-      })
-    }, 1000)
-  }
 
   const handleScan = async (e) => {
     e.preventDefault()
@@ -97,25 +81,25 @@ function PublicScanner() {
     if (pollingIntervalRef.current) {
       clearInterval(pollingIntervalRef.current)
     }
-    if (progressIntervalRef.current) {
-      clearInterval(progressIntervalRef.current)
-    }
 
     setScanning(true)
     setResults(null)
     setProgress(0)
+    setProgressPhase('starting')
+    setPagesCrawled(0)
+    setTotalPages(0)
     
     try {
       const response = await axios.post('/api/public/scan', { url })
       toast.success('Scan started! Results will appear below in a few moments.')
       setScanId(response.data.scan_id)
       
-      startProgressAnimation()
       pollForResults(response.data.scan_id)
     } catch (error) {
       toast.error('Failed to start scan. Please check the URL and try again.')
       setScanning(false)
       setProgress(0)
+      setProgressPhase('')
     }
   }
 
@@ -123,22 +107,15 @@ function PublicScanner() {
     const maxAttempts = 300
     let attempts = 0
 
-    const stopProgress = () => {
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current)
-        progressIntervalRef.current = null
-      }
-    }
-
     const checkResults = async () => {
       attempts++
       
       if (attempts > maxAttempts) {
         clearInterval(pollingIntervalRef.current)
         pollingIntervalRef.current = null
-        stopProgress()
         setScanning(false)
         setProgress(0)
+        setProgressPhase('')
         toast.error('Scan is taking longer than expected. The site may be too large or complex.')
         return
       }
@@ -150,15 +127,31 @@ function PublicScanner() {
         if (data.status === 'failed' || data.overall_score === -1) {
           clearInterval(pollingIntervalRef.current)
           pollingIntervalRef.current = null
-          stopProgress()
           setScanning(false)
           setProgress(0)
+          setProgressPhase('')
           toast.error('Scan failed. Please try again or contact support.')
+        } else if (data.status === 'scanning' && data.progress) {
+          const p = data.progress
+          setPagesCrawled(p.pages_crawled || 0)
+          setTotalPages(p.total_pages || 0)
+          setProgressPhase(p.phase || 'crawling')
+          
+          if (p.phase === 'scoring') {
+            setProgress(prev => Math.max(prev, 95))
+          } else if (p.phase === 'analyzing') {
+            setProgress(prev => Math.max(prev, 85 + Math.min(attempts * 0.5, 10)))
+          } else if (p.phase === 'crawling' && p.total_pages > 0) {
+            const crawlProgress = Math.min((p.pages_crawled / p.total_pages) * 80, 80)
+            setProgress(prev => Math.max(prev, Math.round(crawlProgress + 5)))
+          } else {
+            setProgress(prev => Math.max(prev, 3))
+          }
         } else if (data.status === 'completed') {
           clearInterval(pollingIntervalRef.current)
           pollingIntervalRef.current = null
-          stopProgress()
           setProgress(100)
+          setProgressPhase('complete')
           setResults(data)
           setScanning(false)
           toast.success('Scan completed!')
@@ -526,18 +519,33 @@ function PublicScanner() {
           {scanning && (
             <div className="bg-white rounded-lg shadow-xl p-8 mb-6">
               <div className="text-center">
-                <h3 className="text-xl font-semibold mb-4">Scanning your website...</h3>
+                <h3 className="text-xl font-semibold mb-4">
+                  {progressPhase === 'scoring' ? 'Calculating scores...' :
+                   progressPhase === 'analyzing' ? 'Analyzing quality metrics...' :
+                   progressPhase === 'crawling' ? 'Crawling your website...' :
+                   'Starting scan...'}
+                </h3>
                 <div className="w-full bg-gray-200 rounded-full h-6 mb-4 overflow-hidden">
                   <div 
-                    className="bg-orange-600 h-6 rounded-full transition-all duration-500 ease-out flex items-center justify-center"
-                    style={{ width: `${Math.max(progress, 5)}%` }}
+                    className="bg-orange-600 h-6 rounded-full transition-all duration-700 ease-out flex items-center justify-center"
+                    style={{ width: `${Math.max(progress, 3)}%` }}
                   >
-                    <span className="text-white text-sm font-semibold">
-                      {Math.round(progress)}%
-                    </span>
+                    {progress > 8 && (
+                      <span className="text-white text-sm font-semibold">
+                        {Math.round(progress)}%
+                      </span>
+                    )}
                   </div>
                 </div>
-                <p className="text-gray-600">We're crawling pages and analyzing quality metrics. This usually takes 2-5 minutes.</p>
+                <p className="text-gray-600">
+                  {progressPhase === 'scoring'
+                    ? `Almost done — finalizing your report`
+                    : progressPhase === 'crawling' && pagesCrawled > 0
+                    ? `Crawled ${pagesCrawled} of ~${totalPages} pages`
+                    : progressPhase === 'analyzing'
+                    ? `Finished crawling ${pagesCrawled} pages — now running quality checks`
+                    : 'Connecting to site and discovering pages...'}
+                </p>
               </div>
             </div>
           )}

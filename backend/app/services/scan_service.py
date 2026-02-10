@@ -21,6 +21,25 @@ MAX_QUEUE_SIZE = 10
 _active_scans = 0
 _scans_lock = __import__('threading').Lock()
 
+_scan_progress = {}
+_progress_lock = __import__('threading').Lock()
+
+def update_scan_progress(site_id: int, pages_crawled: int, total_pages: int, phase: str = "crawling"):
+    with _progress_lock:
+        _scan_progress[site_id] = {
+            "pages_crawled": pages_crawled,
+            "total_pages": total_pages,
+            "phase": phase
+        }
+
+def get_scan_progress(site_id: int) -> dict:
+    with _progress_lock:
+        return _scan_progress.get(site_id, {"pages_crawled": 0, "total_pages": 0, "phase": "starting"})
+
+def clear_scan_progress(site_id: int):
+    with _progress_lock:
+        _scan_progress.pop(site_id, None)
+
 def get_queue_status():
     """Get current scan queue status"""
     with _scans_lock:
@@ -136,8 +155,14 @@ def run_full_scan(site_id: int, max_pages: int = 400):
         db.close()
         db = None
         
-        crawler = CrawlerService(site_url, max_pages)
+        def on_progress(pages_crawled, total_pages, phase):
+            update_scan_progress(site_id, pages_crawled, total_pages, phase)
+
+        crawler = CrawlerService(site_url, max_pages, progress_callback=on_progress)
+        update_scan_progress(site_id, 0, 0, "starting")
         asyncio.run(crawler.crawl())
+        
+        update_scan_progress(site_id, crawler.pages_crawled, crawler.pages_crawled, "scoring")
         
         crawler_results = crawler.get_results()
         page_metadata = crawler.get_page_metadata()
@@ -252,6 +277,7 @@ def run_full_scan(site_id: int, max_pages: int = 400):
             site.status = SiteStatus.PENDING_FIX
         
         db.commit()
+        clear_scan_progress(site_id)
         logger.info(f"Scan completed for site {site_id}: score={scan.overall_score}, pages={scan.pages_scanned}")
         
     except Exception as e:
@@ -282,6 +308,7 @@ def run_full_scan(site_id: int, max_pages: int = 400):
                     fresh_db.commit()
                     logger.info(f"Marked scan {site_id} as failed due to: {e}")
                 fresh_db.close()
+            clear_scan_progress(site_id)
         except Exception as inner_e:
             logger.error(f"Failed to mark scan as failed: {inner_e}")
         return

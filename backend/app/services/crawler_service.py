@@ -12,13 +12,15 @@ from .navigation_service import NavigationService
 from .image_classifier import ImageClassifier, ImageIntent, SemanticRole, FilenameType
 
 class CrawlerService:
-    def __init__(self, base_url: str, max_pages: int = 400):
+    def __init__(self, base_url: str, max_pages: int = 400, progress_callback=None):
         self.base_url = base_url.rstrip('/')
         self.max_pages = max_pages
         self.visited_urls: Set[str] = set()
         self.to_visit: List[str] = [self.base_url]
         self.results: List[Dict] = []
         self.pages_crawled = 0
+        self.progress_callback = progress_callback
+        self._estimated_total = 0
         self.alt_analyzer = None
         self.images_to_analyze: List[Dict] = []
         self.pages_data: List[Dict] = []
@@ -862,16 +864,24 @@ class CrawlerService:
                     self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
                 
                 self.pages_crawled += 1
+                if self.progress_callback:
+                    raw_est = max(self.pages_crawled, len(self.to_visit) + self.pages_crawled, 1)
+                    self._estimated_total = max(self._estimated_total, min(raw_est, self.max_pages))
+                    self.progress_callback(self.pages_crawled, self._estimated_total, "crawling")
                 
                 await asyncio.sleep(0.1)
             
-            # After crawling, run AI analysis on alt text quality (with timeout)
+            if self.progress_callback:
+                self.progress_callback(self.pages_crawled, self.pages_crawled, "analyzing")
+
             try:
                 await asyncio.wait_for(self.analyze_alt_text_quality(homepage_html), timeout=15)
             except asyncio.TimeoutError:
                 print("Alt text analysis timed out, skipping...")
             
-            # After crawling, run Phase 2-5 analyses with aggressive timeouts for 3-min SLA
+            if self.progress_callback:
+                self.progress_callback(self.pages_crawled, self.pages_crawled, "analyzing")
+
             try:
                 await asyncio.wait_for(self.analyze_phase2_checks(), timeout=20)
             except asyncio.TimeoutError:

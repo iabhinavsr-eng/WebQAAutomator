@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from ..core.database import get_db
 from ..models.site import Site, Scan, SiteStatus, VisualAsset
 from .schemas import ScanRequest, ScanResponse
-from ..services.scan_service import submit_scan, get_queue_status
+from ..services.scan_service import submit_scan, get_queue_status, get_scan_progress
 import logging
 
 logger = logging.getLogger(__name__)
@@ -178,11 +178,13 @@ def get_public_results(
         }, headers=no_cache_headers)
     
     if site.status == SiteStatus.SCANNING:
+        progress = get_scan_progress(site_id)
         return JSONResponse(content={
             "status": "scanning",
             "overall_score": 0,
             "pages_scanned": 0,
-            "issues_found": 0
+            "issues_found": 0,
+            "progress": progress
         }, headers=no_cache_headers)
     
     scans = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).all()
