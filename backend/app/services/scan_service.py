@@ -49,7 +49,7 @@ def get_queue_status():
             "queue_available": _active_scans < MAX_QUEUE_SIZE
         }
 
-def submit_scan(site_id: int, max_pages: int = 400) -> dict:
+def submit_scan(site_id: int, max_pages: int = 100) -> dict:
     """Submit a scan to the thread pool executor.
     
     Returns dict with status and message.
@@ -127,7 +127,7 @@ def get_db_with_retry(max_retries=5, delay=2):
                 raise e
     return None
 
-def run_full_scan(site_id: int, max_pages: int = 400):
+def run_full_scan(site_id: int, max_pages: int = 100):
     """Run complete scan for a site (runs in background)"""
     site = None
     db = None

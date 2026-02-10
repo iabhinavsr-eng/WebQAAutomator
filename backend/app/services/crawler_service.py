@@ -12,11 +12,13 @@ from .navigation_service import NavigationService
 from .image_classifier import ImageClassifier, ImageIntent, SemanticRole, FilenameType
 
 class CrawlerService:
-    def __init__(self, base_url: str, max_pages: int = 400, progress_callback=None):
+    def __init__(self, base_url: str, max_pages: int = 100, progress_callback=None):
         self.base_url = base_url.rstrip('/')
         self.max_pages = max_pages
         self.visited_urls: Set[str] = set()
+        self.queued_urls: Set[str] = set()
         self.to_visit: List[str] = [self.base_url]
+        self.queued_urls.add(self.base_url)
         self.results: List[Dict] = []
         self.pages_crawled = 0
         self.progress_callback = progress_callback
@@ -121,6 +123,13 @@ class CrawlerService:
         soup = BeautifulSoup(html, 'html.parser')
         links = []
         
+        skip_extensions = {'.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp',
+                          '.mp4', '.mp3', '.zip', '.doc', '.docx', '.xls', '.xlsx',
+                          '.css', '.js', '.xml', '.json', '.ico', '.woff', '.woff2', '.ttf'}
+        skip_path_segments = {'wp-admin', 'wp-login', 'cart', 'checkout', 'account',
+                              'login', 'register', 'feed', 'trackback', 'xmlrpc',
+                              'wp-json', 'wp-content/uploads'}
+        
         for link in soup.find_all('a', href=True):
             href = link['href']
             full_url = urljoin(base_url, href)
@@ -129,12 +138,18 @@ class CrawlerService:
             if parsed.netloc == self.domain and parsed.scheme in ['http', 'https']:
                 clean_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
                 
-                # Skip URL traps (infinite loops)
+                path_lower = parsed.path.lower()
+                if any(path_lower.endswith(ext) for ext in skip_extensions):
+                    continue
+                if any(seg in path_lower for seg in skip_path_segments):
+                    continue
+                
                 if self.is_url_trap(clean_url):
                     continue
                     
-                if clean_url not in self.visited_urls:
+                if clean_url not in self.visited_urls and clean_url not in self.queued_urls:
                     links.append(clean_url)
+                    self.queued_urls.add(clean_url)
         
         return links
     
@@ -861,12 +876,13 @@ class CrawlerService:
                     if self.pages_crawled < 10:
                         await self.check_dead_links(session, html, url)
                     
-                    self.to_visit.extend([link for link in new_links if link not in self.visited_urls])
+                    self.to_visit.extend(new_links)
                 
                 self.pages_crawled += 1
                 if self.progress_callback:
-                    raw_est = max(self.pages_crawled, len(self.to_visit) + self.pages_crawled, 1)
-                    self._estimated_total = max(self._estimated_total, min(raw_est, self.max_pages))
+                    unique_known = len(self.queued_urls)
+                    raw_est = min(unique_known, self.max_pages)
+                    self._estimated_total = max(self._estimated_total, raw_est)
                     self.progress_callback(self.pages_crawled, self._estimated_total, "crawling")
                 
                 await asyncio.sleep(0.1)
