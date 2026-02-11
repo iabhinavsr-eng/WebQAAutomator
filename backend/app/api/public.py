@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from urllib.parse import urlparse
 from ..core.database import get_db
 from ..models.site import Site, Scan, SiteStatus, VisualAsset
-from .schemas import ScanRequest, ScanResponse
+from .schemas import ScanRequest, ScanResponse, ChatRequest
 from ..services.scan_service import submit_scan, get_queue_status, get_scan_progress
+from ..services.chat_service import ScanChatService
 import logging
 
 logger = logging.getLogger(__name__)
@@ -287,3 +288,23 @@ def get_public_results(
         "grouped_results": grouped_results,
         "screenshots": screenshots
     }, headers=no_cache_headers)
+
+@router.post("/chat")
+def scan_chat(
+    chat_request: ChatRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        chat_service = ScanChatService()
+        response = chat_service.chat(
+            scan_id=chat_request.scan_id,
+            message=chat_request.message,
+            conversation_history=chat_request.conversation_history,
+            db=db
+        )
+        return {"response": response}
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        logger.error(f"Chat error: {e}")
+        raise HTTPException(status_code=500, detail="Chat service unavailable")

@@ -83,3 +83,8 @@ class ScanStatus(BaseModel):
     status: str
     message: str
     scan_id: Optional[int] = None
+
+class ChatRequest(BaseModel):
+    scan_id: int
+    message: str
+    conversation_history: List[dict] = []

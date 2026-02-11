@@ -4,12 +4,13 @@
 WebQA Automator is a full-stack QA automation platform designed to perform end-to-end quality checks on websites. It automatically scores sites across Development, Design, Content, SEO, Accessibility, and Performance dimensions, providing comprehensive reports with actionable insights.
 
 **Purpose:**
-- Crawl and audit websites automatically (up to 400 pages).
+- Crawl and audit websites automatically (up to 100 pages).
 - Run 20+ automated QA checks across various categories.
 - Generate comprehensive reports with A-F grading and grouped, expandable issue lists.
 - Offer a public scanner without login for easy testing.
 - Show exact URLs for identified issues to facilitate fixes.
 - **Newsletter Quality Control:** Analyze newsletters for content quality, image-content matching, layout, CTAs, and accessibility using AI.
+- **Scan Chat Assistant:** AI-powered chatbot on scan results page that answers questions about specific scan findings using the actual audit data as context.
 
 ## User Preferences
 I prefer detailed explanations and want iterative development. Ask before making major changes. I do not want changes to be made to the `docs` folder.

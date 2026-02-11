@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
+import ScanChatWidget from '../components/ScanChatWidget'
 
 const CATEGORY_TOOLTIPS = {
   'SEO': 'Search Engine Optimization - How well the page is optimized for search engines',
@@ -797,6 +798,9 @@ function PublicScanner() {
           )}
         </div>
       </div>
+      {results && results.status === 'completed' && results.id && (
+        <ScanChatWidget scanId={results.id} />
+      )}
     </div>
   )
 }
