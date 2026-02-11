@@ -128,8 +128,8 @@ class BrandConsistencyService:
                 )
                 
                 if is_likely_typo:
-                    # Extra validation: make sure it's not just a different word that happens to be similar
-                    # Check if the words are actually related (not completely different words)
+                    if phrase_lower_clean == name_lower_clean:
+                        continue
                     if self._is_related_phrase(name_lower_clean, phrase_lower_clean):
                         potential_variations.append(phrase)
         

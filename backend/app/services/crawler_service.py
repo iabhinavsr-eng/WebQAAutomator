@@ -730,6 +730,11 @@ class CrawlerService:
                 return {'href': href[:60], 'text': link_text, 'status': 'Error', 'is_internal': True}
         return None
 
+    def _should_skip_link(self, href: str) -> bool:
+        href_lower = href.lower().strip()
+        return (not href or href_lower.startswith('#') or href_lower.startswith('javascript:') or
+                href_lower.startswith('mailto:') or href_lower.startswith('tel:'))
+
     async def check_dead_links(self, session: aiohttp.ClientSession, html: str, page_url: str):
         """Check all links on a page for 404/500 errors (concurrent)"""
         soup = BeautifulSoup(html, 'html.parser')
@@ -740,7 +745,7 @@ class CrawlerService:
         
         for link in links[:30]:
             href = link.get('href', '')
-            if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:') or href.startswith('tel:'):
+            if self._should_skip_link(href):
                 continue
             full_url = urljoin(page_url, href)
             if full_url in checked:

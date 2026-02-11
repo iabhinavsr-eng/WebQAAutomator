@@ -205,6 +205,19 @@ class NavigationService:
             self.page_metadata[url] = self.classify_url(url)
         return self.page_metadata
     
+    def _normalize_page_url(self, url: str) -> str:
+        """Normalize a page URL for consistent grouping"""
+        if not url:
+            return url
+        normalized = url.rstrip('/').split('#')[0].split('?')[0]
+        return normalized
+
+    def _is_homepage(self, url: str) -> bool:
+        """Check if a URL is the homepage"""
+        normalized = self._normalize_page_url(url)
+        base_normalized = self._normalize_page_url(self.base_url)
+        return normalized == base_normalized
+
     def group_results_by_navigation(self, results: List[Dict], page_metadata: Dict[str, Dict]) -> Dict:
         """Group scan results by navigation structure"""
         grouped = {
@@ -223,13 +236,22 @@ class NavigationService:
         pages_with_issues = {}
         for result in results:
             page_url = result.get('page_url', '')
-            if page_url not in pages_with_issues:
-                pages_with_issues[page_url] = []
-            pages_with_issues[page_url].append(result)
+            normalized = self._normalize_page_url(page_url)
+            if normalized not in pages_with_issues:
+                pages_with_issues[normalized] = []
+            pages_with_issues[normalized].append(result)
         
+        normalized_metadata = {}
+        for url, meta in page_metadata.items():
+            normalized_metadata[self._normalize_page_url(url)] = meta
+
         for page_url, issues in pages_with_issues.items():
-            metadata = page_metadata.get(page_url, self._classify_by_url_pattern(page_url))
-            nav_type = metadata.get('nav_type', self.NAV_TYPE_OTHER)
+            if self._is_homepage(page_url):
+                nav_type = self.NAV_TYPE_MAIN
+                metadata = {'nav_type': self.NAV_TYPE_MAIN, 'display_name': 'Home', 'parent': None}
+            else:
+                metadata = normalized_metadata.get(page_url, self._classify_by_url_pattern(page_url))
+                nav_type = metadata.get('nav_type', self.NAV_TYPE_OTHER)
             
             page_entry = {
                 'url': page_url,
