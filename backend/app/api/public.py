@@ -52,6 +52,12 @@ def url_to_display_name(url: str) -> str:
     name = last_segment.replace('-', ' ').replace('_', ' ')
     return name.title()
 
+def _normalize_url(url: str) -> str:
+    return url.rstrip('/').split('#')[0].split('?')[0] if url else url
+
+def _is_homepage(url: str, base_url: str) -> bool:
+    return _normalize_url(url) == _normalize_url(base_url)
+
 def group_results_by_navigation(results: list, base_url: str) -> dict:
     """Group audit results by navigation structure using persisted nav_type or URL patterns"""
     grouped = {
@@ -72,17 +78,20 @@ def group_results_by_navigation(results: list, base_url: str) -> dict:
         page_url = result.get('page_url', '')
         if not page_url:
             continue
-        if page_url not in pages_with_issues:
-            pages_with_issues[page_url] = {'issues': [], 'nav_type': None}
-        pages_with_issues[page_url]['issues'].append(result)
+        normalized = _normalize_url(page_url)
+        if normalized not in pages_with_issues:
+            pages_with_issues[normalized] = {'issues': [], 'nav_type': None}
+        pages_with_issues[normalized]['issues'].append(result)
         if result.get('nav_type'):
-            pages_with_issues[page_url]['nav_type'] = result.get('nav_type')
+            pages_with_issues[normalized]['nav_type'] = result.get('nav_type')
     
     for page_url, data in pages_with_issues.items():
         issues = data['issues']
         nav_type = data['nav_type']
         
-        if not nav_type:
+        if _is_homepage(page_url, base_url):
+            nav_type = 'main_nav'
+        elif not nav_type:
             classification = classify_url_by_pattern(page_url, base_url)
             nav_type = classification['nav_type']
         
