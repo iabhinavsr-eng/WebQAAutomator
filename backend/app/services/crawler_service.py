@@ -713,63 +713,43 @@ class CrawlerService:
                     except ValueError:
                         continue
     
+    async def _check_single_link(self, session, link, page_url):
+        href = link.get('href', '')
+        full_url = urljoin(page_url, href)
+        parsed = urlparse(full_url)
+        is_internal = not parsed.netloc or parsed.netloc == self.domain
+        try:
+            async with session.head(full_url, timeout=aiohttp.ClientTimeout(total=3), allow_redirects=True) as response:
+                status = response.status
+            if status == 404 or status >= 500:
+                link_text = link.get_text(strip=True)[:30] or 'No text'
+                return {'href': href[:60], 'text': link_text, 'status': status, 'is_internal': is_internal}
+        except:
+            if is_internal:
+                link_text = link.get_text(strip=True)[:30] or 'No text'
+                return {'href': href[:60], 'text': link_text, 'status': 'Error', 'is_internal': True}
+        return None
+
     async def check_dead_links(self, session: aiohttp.ClientSession, html: str, page_url: str):
-        """Check all links on a page for 404/500 errors"""
+        """Check all links on a page for 404/500 errors (concurrent)"""
         soup = BeautifulSoup(html, 'html.parser')
         links = soup.find_all('a', href=True)
         
-        dead_links = []
         checked = set()
+        tasks = []
         
-        for link in links[:50]:
+        for link in links[:30]:
             href = link.get('href', '')
-            
             if not href or href.startswith('#') or href.startswith('javascript:') or href.startswith('mailto:') or href.startswith('tel:'):
                 continue
-            
             full_url = urljoin(page_url, href)
-            
             if full_url in checked:
                 continue
             checked.add(full_url)
-            
-            parsed = urlparse(full_url)
-            is_internal = not parsed.netloc or parsed.netloc == self.domain
-            
-            try:
-                try:
-                    async with session.head(full_url, timeout=aiohttp.ClientTimeout(total=3), allow_redirects=True) as response:
-                        status = response.status
-                except:
-                    async with session.get(full_url, timeout=aiohttp.ClientTimeout(total=5), allow_redirects=True) as response:
-                        status = response.status
-                
-                if status == 404:
-                    link_text = link.get_text(strip=True)[:30] or 'No text'
-                    dead_links.append({
-                        'href': href[:60],
-                        'text': link_text,
-                        'status': 404,
-                        'is_internal': is_internal
-                    })
-                elif status >= 500:
-                    link_text = link.get_text(strip=True)[:30] or 'No text'
-                    dead_links.append({
-                        'href': href[:60],
-                        'text': link_text,
-                        'status': status,
-                        'is_internal': is_internal
-                    })
-            except Exception as e:
-                if is_internal:
-                    link_text = link.get_text(strip=True)[:30] or 'No text'
-                    dead_links.append({
-                        'href': href[:60],
-                        'text': link_text,
-                        'status': 'Error',
-                        'is_internal': True,
-                        'error': str(e)[:50]
-                    })
+            tasks.append(self._check_single_link(session, link, page_url))
+        
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        dead_links = [r for r in results if r and not isinstance(r, Exception)]
         
         for dead in dead_links[:8]:
             link_type = 'Internal' if dead.get('is_internal') else 'External'
@@ -866,17 +846,8 @@ class CrawlerService:
                     # Classify this page
                     self.page_metadata[url] = self.nav_service.classify_url(url)
                     
-                    self.analyze_page(html, url)
-                    
-                    # Check image sizes on first 5 pages (efficient sampling)
-                    if self.pages_crawled < 5:
-                        await self.check_image_sizes(session, html, url)
-                    
-                    # Check for dead links on first 10 pages for comprehensive coverage
-                    if self.pages_crawled < 10:
-                        await self.check_dead_links(session, html, url)
-                    
                     self.to_visit.extend(new_links)
+                    self.analyze_page(html, url)
                 
                 self.pages_crawled += 1
                 if self.progress_callback:
@@ -889,6 +860,23 @@ class CrawlerService:
             
             if self.progress_callback:
                 self.progress_callback(self.pages_crawled, self.pages_crawled, "analyzing")
+
+            sample_pages_for_links = self.pages_data[:5]
+            for page_data in sample_pages_for_links:
+                try:
+                    await asyncio.wait_for(
+                        self.check_dead_links(session, page_data['html'], page_data['url']),
+                        timeout=10
+                    )
+                except asyncio.TimeoutError:
+                    pass
+                try:
+                    await asyncio.wait_for(
+                        self.check_image_sizes(session, page_data['html'], page_data['url']),
+                        timeout=5
+                    )
+                except asyncio.TimeoutError:
+                    pass
 
             try:
                 await asyncio.wait_for(self.analyze_alt_text_quality(homepage_html), timeout=15)
