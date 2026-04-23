@@ -73,6 +73,9 @@ class Scan(Base):
     
     pages_scanned = Column(Integer, default=0)
     issues_found = Column(Integer, default=0)
+    error_message = Column(Text, nullable=True)
+    pdf_path = Column(String(500), nullable=True)
+    errors_pdf_path = Column(String(500), nullable=True)
     
     site = relationship("Site", back_populates="scans")
     audit_results = relationship("AuditResult", back_populates="scan", cascade="all, delete-orphan")

@@ -1,7 +1,11 @@
 import asyncio
 import time
+import os
+import socket
+from urllib.parse import urlparse
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
+import aiohttp
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import OperationalError
 from sqlalchemy import text
@@ -11,7 +15,48 @@ from .crawler_service import CrawlerService
 from .accessibility_service import AccessibilityService
 from .performance_service import PerformanceService
 from .screenshot_service import capture_all_screenshots
+from .report_service import ReportService
 import logging
+
+REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "reports")
+os.makedirs(REPORTS_DIR, exist_ok=True)
+
+
+async def probe_url_reachable(url: str, timeout_seconds: int = 15) -> tuple[bool, str]:
+    """Quick reachability probe. Returns (is_reachable, error_message)."""
+    parsed = urlparse(url)
+    if not parsed.scheme or not parsed.netloc:
+        return False, "Invalid URL format. Please include https:// at the start."
+
+    try:
+        socket.gethostbyname(parsed.hostname)
+    except (socket.gaierror, TypeError) as e:
+        return False, f"DNS lookup failed: we can't resolve {parsed.hostname}. Please check the URL is correct."
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; WebQA-Automator/1.0; +https://webwareqc.com)"
+    }
+    try:
+        timeout = aiohttp.ClientTimeout(total=timeout_seconds, connect=10)
+        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+            try:
+                async with session.head(url, allow_redirects=True) as resp:
+                    if resp.status < 400 or resp.status in (403, 405):
+                        return True, ""
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                pass
+            async with session.get(url, allow_redirects=True) as resp:
+                if resp.status >= 400 and resp.status != 403:
+                    return False, f"The site returned HTTP {resp.status}. It may be blocking automated scanners or temporarily down."
+                return True, ""
+    except asyncio.TimeoutError:
+        return False, f"The site didn't respond within {timeout_seconds} seconds. It may be blocking our scanner, very slow, or temporarily unreachable."
+    except aiohttp.ClientSSLError as e:
+        return False, f"SSL/TLS error connecting to the site: {str(e)[:120]}"
+    except aiohttp.ClientConnectorError as e:
+        return False, f"Couldn't connect to the site: {str(e)[:120]}"
+    except Exception as e:
+        return False, f"Unable to reach the site: {str(e)[:120]}"
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +200,26 @@ def run_full_scan(site_id: int, max_pages: int = 100):
         db.close()
         db = None
         
+        update_scan_progress(site_id, 0, 0, "checking")
+        is_reachable, probe_err = asyncio.run(probe_url_reachable(site_url))
+        if not is_reachable:
+            logger.warning(f"Site {site_id} unreachable: {probe_err}")
+            db = get_db_with_retry()
+            if db:
+                site_obj = db.query(Site).filter(Site.id == site_id).first()
+                scan_obj = db.query(Scan).filter(Scan.id == scan_id).first()
+                if site_obj:
+                    site_obj.status = SiteStatus.FAILED
+                if scan_obj:
+                    scan_obj.error_message = probe_err
+                    scan_obj.overall_score = -1
+                    scan_obj.grade = "F"
+                db.commit()
+                db.close()
+                db = None
+            clear_scan_progress(site_id)
+            return
+        
         def on_progress(pages_crawled, total_pages, phase):
             update_scan_progress(site_id, pages_crawled, total_pages, phase)
 
@@ -277,6 +342,48 @@ def run_full_scan(site_id: int, max_pages: int = 100):
             site.status = SiteStatus.PENDING_FIX
         
         db.commit()
+
+        try:
+            scan_data = {
+                'scan_date': scan.scan_date.strftime('%Y-%m-%d %H:%M:%S') if scan.scan_date else 'N/A',
+                'overall_score': scan.overall_score,
+                'grade': scan.grade,
+                'pages_scanned': scan.pages_scanned,
+                'issues_found': scan.issues_found,
+                'development_score': scan.development_score,
+                'design_score': scan.design_score,
+                'content_score': scan.content_score,
+                'seo_score': scan.seo_score,
+                'accessibility_score': scan.accessibility_score,
+                'performance_score': scan.performance_score,
+                'audit_results': [
+                    {
+                        'category': r.category.value,
+                        'check_name': r.check_name,
+                        'status': r.status.value,
+                        'severity': r.severity.value,
+                        'details': r.details,
+                    }
+                    for r in scan.audit_results
+                ]
+            }
+            report_service = ReportService()
+            qa_pdf = report_service.generate_report(scan_data, site_url)
+            qa_path = os.path.join(REPORTS_DIR, f"qa_report_{scan.id}.pdf")
+            with open(qa_path, 'wb') as f:
+                f.write(qa_pdf)
+            scan.pdf_path = qa_path
+
+            errors_pdf = report_service.generate_errors_report(scan_data, site_url)
+            errors_path = os.path.join(REPORTS_DIR, f"errors_report_{scan.id}.pdf")
+            with open(errors_path, 'wb') as f:
+                f.write(errors_pdf)
+            scan.errors_pdf_path = errors_path
+            db.commit()
+            logger.info(f"Saved PDFs for scan {scan.id}")
+        except Exception as pdf_err:
+            logger.error(f"Failed to auto-save PDFs for scan {scan.id}: {pdf_err}", exc_info=True)
+
         clear_scan_progress(site_id)
         logger.info(f"Scan completed for site {site_id}: score={scan.overall_score}, pages={scan.pages_scanned}")
         
@@ -297,14 +404,25 @@ def run_full_scan(site_id: int, max_pages: int = 100):
                 site = fresh_db.query(Site).filter(Site.id == site_id).first()
                 if site:
                     site.status = SiteStatus.FAILED
-                    error_scan = Scan(
-                        site_id=site_id,
-                        overall_score=-1,
-                        grade="F",
-                        pages_scanned=0,
-                        issues_found=0
-                    )
-                    fresh_db.add(error_scan)
+                    err_text = f"Scan failed: {str(e)[:240]}"
+                    existing_scan = None
+                    try:
+                        existing_scan = fresh_db.query(Scan).filter(Scan.id == scan_id).first() if scan_id else None
+                    except Exception:
+                        existing_scan = None
+                    if existing_scan:
+                        existing_scan.error_message = err_text
+                        existing_scan.overall_score = -1
+                        existing_scan.grade = "F"
+                    else:
+                        fresh_db.add(Scan(
+                            site_id=site_id,
+                            overall_score=-1,
+                            grade="F",
+                            pages_scanned=0,
+                            issues_found=0,
+                            error_message=err_text,
+                        ))
                     fresh_db.commit()
                     logger.info(f"Marked scan {site_id} as failed due to: {e}")
                 fresh_db.close()

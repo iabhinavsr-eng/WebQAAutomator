@@ -67,6 +67,11 @@ export const reportsAPI = {
       responseType: 'blob',
     })
   },
+  downloadBackup: (scanId) => {
+    return axios.get(`${API_BASE_URL}/reports/backup/${scanId}`, {
+      responseType: 'blob',
+    })
+  },
 }
 
 export default api

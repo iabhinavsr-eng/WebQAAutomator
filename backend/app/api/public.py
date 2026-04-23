@@ -180,11 +180,14 @@ def get_public_results(
         raise HTTPException(status_code=404, detail="Scan not found")
     
     if site.status == SiteStatus.FAILED:
+        latest_failed = db.query(Scan).filter(Scan.site_id == site_id).order_by(Scan.scan_date.desc()).first()
+        err_msg = latest_failed.error_message if latest_failed else None
         return JSONResponse(content={
             "status": "failed",
             "overall_score": -1,
             "pages_scanned": 0,
-            "issues_found": 0
+            "issues_found": 0,
+            "error_message": err_msg or "The scan could not be completed. Please verify the URL and try again."
         }, headers=no_cache_headers)
     
     if site.status == SiteStatus.SCANNING:

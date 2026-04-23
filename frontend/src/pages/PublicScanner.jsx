@@ -131,7 +131,8 @@ function PublicScanner() {
           setScanning(false)
           setProgress(0)
           setProgressPhase('')
-          toast.error('Scan failed. Please try again or contact support.')
+          const msg = data.error_message || 'Scan failed. Please try again or contact support.'
+          toast.error(msg, { duration: 8000 })
         } else if (data.status === 'scanning' && data.progress) {
           const p = data.progress
           setPagesCrawled(p.pages_crawled || 0)
@@ -202,6 +203,26 @@ function PublicScanner() {
       toast.success('Error report downloaded!')
     } catch (error) {
       toast.error('Failed to download error report')
+    }
+  }
+
+  const handleDownloadBackup = async () => {
+    if (!scanId) return
+    try {
+      toast.loading('Building backup zip...', { id: 'backup' })
+      const response = await axios.get(`/api/reports/backup/${scanId}`, {
+        responseType: 'blob',
+      })
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/zip' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', `webqa_backup_${scanId}.zip`)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      toast.success('Backup downloaded!', { id: 'backup' })
+    } catch (error) {
+      toast.error('Failed to download backup', { id: 'backup' })
     }
   }
 
@@ -653,19 +674,35 @@ function PublicScanner() {
                   </div>
                 )}
 
-                <div className="mb-6">
-                  <button
-                    onClick={handleDownloadErrorsReport}
-                    className="w-full bg-red-600 text-white py-3 px-6 rounded-lg hover:bg-red-700 transition-colors font-semibold flex items-center justify-center gap-2"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Download Complete Error Report (PDF)
-                  </button>
-                  <p className="text-sm text-gray-500 text-center mt-2">
-                    Get a detailed PDF with all {results.issues_found} errors, organized by category with exact URLs
-                  </p>
+                <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <button
+                      onClick={handleDownloadErrorsReport}
+                      className="w-full bg-red-600 text-white py-3 px-6 rounded-lg hover:bg-red-700 transition-colors font-semibold flex items-center justify-center gap-2"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      Download Error Report (PDF)
+                    </button>
+                    <p className="text-sm text-gray-500 text-center mt-2">
+                      Detailed PDF of all {results.issues_found} errors with URLs
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      onClick={handleDownloadBackup}
+                      className="w-full bg-orange-600 text-white py-3 px-6 rounded-lg hover:bg-orange-700 transition-colors font-semibold flex items-center justify-center gap-2"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                      </svg>
+                      Download Full Backup (ZIP)
+                    </button>
+                    <p className="text-sm text-gray-500 text-center mt-2">
+                      PDFs, JSON results, and screenshots in one zip
+                    </p>
+                  </div>
                 </div>
 
                 {groupedResults && (
