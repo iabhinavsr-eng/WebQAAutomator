@@ -22,7 +22,7 @@ REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__fil
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
 
-async def probe_url_reachable(url: str, timeout_seconds: int = 15) -> tuple[bool, str]:
+async def probe_url_reachable(url: str, timeout_seconds: int = 45) -> tuple[bool, str]:
     """Quick reachability probe. Returns (is_reachable, error_message)."""
     parsed = urlparse(url)
     if not parsed.scheme or not parsed.netloc:
@@ -34,7 +34,7 @@ async def probe_url_reachable(url: str, timeout_seconds: int = 15) -> tuple[bool
         return False, f"DNS lookup failed: we can't resolve {parsed.hostname}. Please check the URL is correct."
 
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; WebQA-Automator/1.0; +https://webwareqc.com)"
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"
     }
     try:
         timeout = aiohttp.ClientTimeout(total=timeout_seconds, connect=10)
@@ -46,7 +46,7 @@ async def probe_url_reachable(url: str, timeout_seconds: int = 15) -> tuple[bool
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 pass
             async with session.get(url, allow_redirects=True) as resp:
-                if resp.status >= 400 and resp.status != 403:
+                if resp.status >= 500:
                     return False, f"The site returned HTTP {resp.status}. It may be blocking automated scanners or temporarily down."
                 return True, ""
     except asyncio.TimeoutError:
